@@ -2,7 +2,7 @@
 // HTML & CSS -> JavaScript -> SQL -> Python -> Swift -> a final project.
 // Pure data and helpers (no DOM), so they can be unit tested.
 
-export const LEARN_START = "2026-11-30"; // Monday
+export const LEARN_START = "2027-01-04"; // Monday
 
 const yt = (q) => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
 
@@ -124,7 +124,7 @@ export const WEEKS = [
     "Loops: for and while. Count to 100, print every gadget in a list.",
     "Arrays: make a list of gadgets, add and remove items.",
     "Practice: 3 small exercises on arrays and loops (freeCodeCamp).",
-    "Holiday. Rest. Happy New Year!",
+    "Mini build: a gadget wishlist in the console. Add, remove and list items with a loop.",
   ]],
   ["Objects", [
     "Catch-up: re-read your notes from the last two weeks.",
@@ -346,8 +346,8 @@ export const TOTAL = WEEKS.length * 5;
 
 // Weekday stat holidays (Ontario) inside the plan: shown as optional days.
 export const HOLIDAYS = {
-  "2026-12-25": "Christmas", "2026-12-28": "Boxing Day (observed)", "2027-01-01": "New Year's Day",
   "2027-02-15": "Family Day", "2027-03-26": "Good Friday", "2027-05-24": "Victoria Day", "2027-07-01": "Canada Day",
+  "2027-08-02": "Civic Holiday",
 };
 
 const toUTC = (iso) => { const [y, m, d] = iso.split("-").map(Number); return Date.UTC(y, m - 1, d); };

@@ -308,28 +308,28 @@ test("learn plan: 35 weeks of five days, phases cover every week", () => {
   assert.equal(TOTAL, 175);
 });
 
-test("learn plan: dates map to weekdays from Mon Nov 30 2026", () => {
-  assert.equal(sessionDate(0), "2026-11-30");
-  assert.equal(sessionDate(4), "2026-12-04");
-  assert.equal(sessionDate(5), "2026-12-07");
-  assert.equal(sessionDate(TOTAL - 1), "2027-07-30");
-  assert.equal(sessionAt("2026-12-05"), null); // Saturday
-  assert.equal(sessionAt("2026-11-29"), null);
-  assert.equal(sessionAt("2026-12-25"), 19);
-  assert.equal(session(19).holiday, "Christmas");
+test("learn plan: dates map to weekdays from Mon Jan 4 2027", () => {
+  assert.equal(sessionDate(0), "2027-01-04");
+  assert.equal(sessionDate(4), "2027-01-08");
+  assert.equal(sessionDate(5), "2027-01-11");
+  assert.equal(sessionDate(TOTAL - 1), "2027-09-03");
+  assert.equal(sessionAt("2027-01-09"), null); // Saturday
+  assert.equal(sessionAt("2027-01-03"), null);
+  assert.equal(sessionAt("2027-02-15"), 30);
+  assert.equal(session(30).holiday, "Family Day");
   assert.equal(session(60).phase.key, "sql");
   for (let i = 0; i < TOTAL; i++) assert.equal(sessionAt(sessionDate(i)), i);
 });
 
 test("learn plan: current session, streak, missed and progress", () => {
-  assert.equal(currentSession("2026-11-24"), 0);           // before the start
-  assert.equal(currentSession("2026-12-05"), 5);           // Saturday -> next Monday
-  assert.equal(currentSession("2027-09-01"), TOTAL - 1);   // after the end
-  const done = ["2026-11-30", "2026-12-01", "2026-12-03", "2026-12-04"];
-  assert.equal(streak(done, "2026-12-04"), 2);
-  assert.equal(streak(done, "2026-12-06"), 2);             // weekend keeps the streak
-  assert.equal(streak(done, "2026-12-07"), 2);             // today not ticked yet still counts the run before it
-  assert.equal(streak(["2026-12-07", ...done], "2026-12-07"), 3);
-  assert.deepEqual(missed(done, "2026-12-07"), [2]);
+  assert.equal(currentSession("2026-12-01"), 0);           // before the start
+  assert.equal(currentSession("2027-01-09"), 5);           // Saturday -> next Monday
+  assert.equal(currentSession("2027-10-01"), TOTAL - 1);   // after the end
+  const done = ["2027-01-04", "2027-01-05", "2027-01-07", "2027-01-08"];
+  assert.equal(streak(done, "2027-01-08"), 2);
+  assert.equal(streak(done, "2027-01-10"), 2);             // weekend keeps the streak
+  assert.equal(streak(done, "2027-01-11"), 2);             // today not ticked yet still counts the run before it
+  assert.equal(streak(["2027-01-11", ...done], "2027-01-11"), 3);
+  assert.deepEqual(missed(done, "2027-01-11"), [2]);
   assert.deepEqual(phaseProgress(PHASES[0], done), { done: 4, total: 15 });
 });
