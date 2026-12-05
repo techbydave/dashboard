@@ -68,16 +68,20 @@
     <aside class="side">
       <div class="brand"><span class="beacon-dot"></span>TechBy<span class="hl">Dave</span></div>
       <nav class="nav" aria-label="Dashboard sections">
+        <p class="nav-group">Home</p>
         <a href="#overview" data-view="overview"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Overview</a>
-        <a href="#search" data-view="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Google Search</a>
+        <a href="#ask" data-view="ask"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></svg>TechByDave AI</a>
+        <p class="nav-group">Create</p>
         <a href="#calendar" data-view="calendar"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar</a>
         <a href="#ideas" data-view="ideas"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V17h5v-1.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>Ideas</a>
+        <a href="#post" data-view="post"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Post to socials</a>
+        <a href="#notes" data-view="notes"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>Notes</a>
+        <p class="nav-group">Grow and earn</p>
+        <a href="#search" data-view="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Google Search</a>
         <a href="#deals" data-view="deals"><svg viewBox="0 0 24 24"><path d="M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3 2 2.6 4.5 3.1 4.5 1.4 4.5 3.2-2 3.2-4.5 3.2-4.5-1.4-4.5-3.2"/></svg>Brand deals</a>
         <a href="#webcreator" data-view="webcreator"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M6.5 6.5h.01M9.5 6.5h.01M8 13l-2 2 2 2M16 13l2 2-2 2"/></svg>WebCreator</a>
+        <p class="nav-group">You</p>
         <a href="#learn" data-view="learn"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg>Learn to code</a>
-      <a href="#notes" data-view="notes"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>Notes</a>
-        <a href="#post" data-view="post"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Post to socials</a>
-        <a href="#ask" data-view="ask"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></svg>TechByDave AI</a>
       </nav>
       <div class="side-foot">
         <button class="btn primary block" type="button" data-open="checkin"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Weekly check-in</button>
@@ -90,6 +94,7 @@
         <div>
           <p class="eyebrow" id="today-label"></p>
           <h1 id="page-title">Overview</h1>
+          <p class="top-sub" id="top-sub"></p>
         </div>
         <div class="top-actions">
           <div class="seg" role="radiogroup" aria-label="Date range" id="range">
@@ -107,7 +112,7 @@
       <!-- Overview -->
       <section class="view" id="view-overview" hidden>
         <div class="kpis" id="kpis"></div>
-        <div class="row-even week-row">
+        <div class="row-3 week-row">
           <article class="panel">
             <header class="panel-head"><div><h2>This week</h2><p class="muted small" id="goals-week"></p></div><button class="linkish" type="button" data-edit-goals>Edit goals</button></header>
             <div id="goals" class="goals"></div>
@@ -116,9 +121,13 @@
             <header class="panel-head"><h2>Needs you <span class="count" id="needs-count"></span></h2><a class="linkish" href="#deals">Deals</a></header>
             <div id="needs-you" class="needs-you"></div>
           </article>
+          <article class="panel">
+            <header class="panel-head"><h2>Up next</h2><a class="linkish" href="#calendar">Calendar</a></header>
+            <div id="upnext" class="upnext"></div>
+          </article>
         </div>
-        <div class="row-2">
-          <article class="panel traffic">
+        <div class="section-head"><h2>Growth</h2><p class="muted">Your website and every channel, over the range you picked</p></div>
+        <article class="panel traffic traffic-wide">
             <header class="panel-head">
               <div><h2>Website visits</h2><p class="muted" id="traffic-sub"></p></div>
               <div class="big-num" id="traffic-total"></div>
@@ -126,11 +135,6 @@
             <div class="chart-host" id="traffic-chart"></div>
             <details class="table-toggle"><summary>View as table</summary><div id="traffic-table"></div></details>
           </article>
-          <article class="panel">
-            <header class="panel-head"><h2>Up next</h2><a class="linkish" href="#calendar">Calendar</a></header>
-            <div id="upnext" class="upnext"></div>
-          </article>
-        </div>
         <div class="section-head"><h2>Platforms</h2><p class="muted" id="platforms-sub"></p></div>
         <div class="platforms" id="platforms"></div>
       </section>
@@ -256,18 +260,37 @@
 
     <nav class="tabbar" aria-label="Dashboard sections">
       <a href="#overview" data-view="overview"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Overview</a>
-      <a href="#search" data-view="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search</a>
-      <button type="button" class="tab-add" data-open="checkin" aria-label="Weekly check-in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
       <a href="#calendar" data-view="calendar"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar</a>
+      <button type="button" class="tab-add" data-open="checkin" aria-label="Weekly check-in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
       <a href="#ideas" data-view="ideas"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V17h5v-1.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>Ideas</a>
-      <a href="#deals" data-view="deals"><svg viewBox="0 0 24 24"><path d="M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3 2 2.6 4.5 3.1 4.5 1.4 4.5 3.2-2 3.2-4.5 3.2-4.5-1.4-4.5-3.2"/></svg>Deals</a>
-      <a href="#webcreator" data-view="webcreator"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M6.5 6.5h.01M9.5 6.5h.01M8 13l-2 2 2 2M16 13l2 2-2 2"/></svg>Web</a>
-      <a href="#learn" data-view="learn"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg>Learn</a>
-      <a href="#notes" data-view="notes"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>Notes</a>
-      <a href="#post" data-view="post"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Post</a>
-      <a href="#ask" data-view="ask"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></svg>AI</a>
-      <button type="button" id="tab-signout"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Sign out</button>
+      <button type="button" id="tab-more" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>More</button>
     </nav>
+    <dialog class="sheet more-sheet" id="more-sheet" aria-label="All sections">
+      <div class="sheet-head"><h2>All sections</h2><button class="icon-btn" type="button" id="more-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+      <p class="nav-group">Home</p>
+      <div class="more-grid">
+        <a href="#overview" data-view="overview"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Overview</a>
+        <a href="#ask" data-view="ask"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></svg>TechByDave AI</a>
+      </div>
+      <p class="nav-group">Create</p>
+      <div class="more-grid">
+        <a href="#calendar" data-view="calendar"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar</a>
+        <a href="#ideas" data-view="ideas"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V17h5v-1.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>Ideas</a>
+        <a href="#post" data-view="post"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Post to socials</a>
+        <a href="#notes" data-view="notes"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>Notes</a>
+      </div>
+      <p class="nav-group">Grow and earn</p>
+      <div class="more-grid">
+        <a href="#search" data-view="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Google Search</a>
+        <a href="#deals" data-view="deals"><svg viewBox="0 0 24 24"><path d="M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3 2 2.6 4.5 3.1 4.5 1.4 4.5 3.2-2 3.2-4.5 3.2-4.5-1.4-4.5-3.2"/></svg>Brand deals</a>
+        <a href="#webcreator" data-view="webcreator"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M6.5 6.5h.01M9.5 6.5h.01M8 13l-2 2 2 2M16 13l2 2-2 2"/></svg>WebCreator</a>
+      </div>
+      <p class="nav-group">You</p>
+      <div class="more-grid">
+        <a href="#learn" data-view="learn"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg>Learn to code</a>
+      </div>
+      <div class="more-foot"><button type="button" id="tab-signout"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Sign out</button></div>
+    </dialog>
   </div>
 
   <p class="boot" id="boot">Loading…</p>

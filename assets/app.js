@@ -585,8 +585,14 @@ function renderNeedsYou(today) {
       <span class="ny-text"><b>${esc(d.title)}</b><span>${draftLabel(d)}</span></span></button>`),
   ];
   $("#needs-count").textContent = items.length ? String(items.length) : "";
-  $("#needs-you").innerHTML = items.length ? items.slice(0, 8).join("") + (items.length > 8 ? `<a class="linkish small" href="#calendar">See all drafts</a>` : "")
+  const SHOW = 5, open = state.needsAll || items.length <= SHOW + 1;
+  $("#needs-you").innerHTML = items.length ? (open ? items : items.slice(0, SHOW)).join("")
+      + (open ? "" : `<button class="linkish small ny-more" type="button" data-needs-all>Show ${items.length - SHOW} more</button>`)
     : `<div class="empty-mini"><b>Nothing needs you.</b><span class="muted">Drafts and brand follow-ups will show up here.</span></div>`;
+  if (state.view === "overview") {
+    const n = items.length, late = deals.filter((x) => x.a.level === "late").length;
+    $("#top-sub").innerHTML = n ? `<b>${n} ${n === 1 ? "thing is" : "things are"} waiting on you</b>${late ? `, ${late} overdue` : ""}.` : "You're all caught up.";
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -915,6 +921,9 @@ function route() {
   for (const k of Object.keys(TITLES)) $("#view-" + k).hidden = k !== state.view;
   document.querySelectorAll("[data-view]").forEach((a) => a.setAttribute("aria-current", a.dataset.view === state.view ? "page" : "false"));
   $("#page-title").textContent = TITLES[state.view] || greeting();
+  document.body.classList.toggle("is-overview", state.view === "overview");
+  if (state.view !== "overview") $("#top-sub").textContent = "";
+  const more = $("#more-sheet"); if (more?.open) more.close();
   $("#range").hidden = !["overview", "search"].includes(state.view);
   renderAll();
 }
@@ -1092,6 +1101,11 @@ async function signOut() {
 }
 $("#signout-btn").addEventListener("click", signOut);
 $("#tab-signout").addEventListener("click", signOut);
+// Mobile: every section lives in the More sheet
+$("#tab-more").addEventListener("click", () => $("#more-sheet").showModal());
+$("#more-close").addEventListener("click", () => $("#more-sheet").close());
+$("#more-sheet").addEventListener("click", (e) => { if (e.target.closest("a[data-view]") || e.target === e.currentTarget) $("#more-sheet").close(); });
+document.addEventListener("click", (e) => { if (e.target.closest("[data-needs-all]")) { state.needsAll = true; renderNeedsYou(todayIn(TZ)); } });
 
 // ---------------------------------------------------------------------------
 // Start
