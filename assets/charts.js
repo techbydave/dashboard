@@ -14,6 +14,21 @@ function niceTicks(max, count = 4) {
   for (let v = 0; v <= top + 1e-9; v += step) ticks.push(Math.round(v * 100) / 100);
   return ticks;
 }
+// A gentle curve through every point (Catmull-Rom as cubic Béziers). Control points are clamped to
+// the neighbouring values so the line never swings above a peak or below zero.
+export function smoothPath(pts) {
+  if (!pts.length) return "";
+  if (pts.length < 3) return pts.map(([px, py], i) => `${i ? "L" : "M"}${px.toFixed(1)},${py.toFixed(1)}`).join("");
+  let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    const lo = Math.min(p1[1], p2[1]), hi = Math.max(p1[1], p2[1]), c = (v) => Math.min(hi, Math.max(lo, v));
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = c(p1[1] + (p2[1] - p0[1]) / 6);
+    const c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = c(p2[1] - (p3[1] - p1[1]) / 6);
+    d += `C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
 const fmtNum = (n) => (n >= 10000 ? `${Math.round(n / 1000)}K` : n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}K` : String(Math.round(n)));
 
 export function areaChart(host, data, { label = "Value", unit = "" } = {}) {
@@ -35,7 +50,7 @@ export function areaChart(host, data, { label = "Value", unit = "" } = {}) {
   svg.setAttribute("aria-label", `${label}, ${data.length} days. Use the table view for exact numbers.`);
   const gid = "g" + Math.random().toString(36).slice(2, 8);
   let s = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="var(--series-1)" stop-opacity=".22"/><stop offset="1" stop-color="var(--series-1)" stop-opacity="0"/></linearGradient></defs>`;
+    <stop offset="0" stop-color="var(--series-1)" stop-opacity=".34"/><stop offset="1" stop-color="var(--series-1)" stop-opacity="0"/></linearGradient></defs>`;
   for (const t of ticks) {
     s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(t)}" y2="${y(t)}" class="grid${t === 0 ? " base" : ""}"/>`;
     s += `<text x="${pad.l - 8}" y="${y(t)}" class="ylab" text-anchor="end" dominant-baseline="middle">${fmtNum(t)}</text>`;
@@ -48,7 +63,7 @@ export function areaChart(host, data, { label = "Value", unit = "" } = {}) {
     }
   });
   if (data.length) {
-    const line = data.map((d, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(d.value).toFixed(1)}`).join("");
+    const line = smoothPath(data.map((d, i) => [x(i), y(d.value)]));
     s += `<path d="${line}L${x(data.length - 1)},${y(0)}L${x(0)},${y(0)}Z" fill="url(#${gid})"/>`;
     s += `<path d="${line}" class="line"/>`;
     const li = data.length - 1;

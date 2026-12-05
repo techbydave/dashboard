@@ -158,3 +158,10 @@ Saving needs a GitHub token, kept in Supabase so it never reaches the browser:
 4. Supabase → **Edge Functions → Secrets**: add `BLOG_GITHUB_TOKEN` with the token as its value.
 
 The `blog-drafts` function (`supabase/functions/blog-drafts/index.ts`) is deployed with "Verify JWT with legacy secret" off, like the others. Without the token, the form still opens and offers "Edit on GitHub".
+
+## Shortcuts and personal settings
+
+- **Ctrl+K** (or **⌘K**, **/** or **?**): search pages and actions, then press Enter.
+- **G** then a letter jumps to a page: **O** Overview, **A** AI, **C** Calendar, **I** Ideas, **P** Post, **N** Notes, **S** Search, **D** Deals, **W** WebCreator, **L** Learn.
+- **N** new idea · **C** weekly check-in · **F** Focus mode (the Overview shows only this week's work) · **T** light or dark · **,** customize.
+- **Customize** (the gear next to Search, or **,**): accent color, roomy or compact spacing, and which Overview sections show, in what order. Saved on each device.

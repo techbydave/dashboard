@@ -914,6 +914,18 @@ $("#range").addEventListener("click", (e) => {
 });
 function syncRange() { for (const b of $("#range").children) b.setAttribute("aria-checked", String(Number(b.dataset.days) === state.days)); }
 
+// One line under each page title saying what the page is for
+const SUBS = {
+  search: "How people find techbydave.com on Google.",
+  calendar: "Everything you've posted, drafted and planned. Drag an idea onto a day to schedule it.",
+  ideas: "From a thought to a posted video. Drag a card to the next column as it moves along.",
+  deals: "Every brand, from the first email to getting paid.",
+  webcreator: "Your web design business: clients, leads and the offer.",
+  notes: "Plans, scripts and DMs. Saves as you type.",
+  learn: "Your 8-month plan, one small lesson at a time.",
+  ask: "Ask anything about your numbers, ideas and drafts.",
+  post: "Write once, then post to every account at once or schedule it.",
+};
 const TITLES = { overview: null, search: "Google Search", calendar: "Content calendar", ideas: "Ideas board", deals: "Brand deals", webcreator: "WebCreator", notes: "Notes", learn: "Learn to code", ask: "TechByDave AI", post: "Post to socials" };
 function route() {
   const v = (location.hash || "#overview").slice(1);
@@ -922,12 +934,17 @@ function route() {
   document.querySelectorAll("[data-view]").forEach((a) => a.setAttribute("aria-current", a.dataset.view === state.view ? "page" : "false"));
   $("#page-title").textContent = TITLES[state.view] || greeting();
   document.body.classList.toggle("is-overview", state.view === "overview");
-  if (state.view !== "overview") $("#top-sub").textContent = "";
+  if (state.view !== "overview") $("#top-sub").textContent = SUBS[state.view] || "";
   const more = $("#more-sheet"); if (more?.open) more.close();
   $("#range").hidden = !["overview", "search"].includes(state.view);
   renderAll();
 }
-window.addEventListener("hashchange", route);
+// Pages cross-fade when you switch (skipped if you prefer less motion)
+window.addEventListener("hashchange", () => {
+  if (!document.startViewTransition || REDUCED || $("#app").hidden) return route();
+  document.documentElement.classList.add("vt-route");
+  document.startViewTransition(route).finished.finally(() => document.documentElement.classList.remove("vt-route"));
+});
 let resizeT; window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (state.view === "overview") renderOverview(); if (state.view === "search") renderSearch(); }, 150); });
 
 function renderAll() {
