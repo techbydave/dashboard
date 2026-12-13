@@ -8,6 +8,7 @@ Your private mission control at **dashboard.techbydave.com**: website traffic, f
 | **Calendar** | A month view of published posts (✓), drafts (✎) and ideas (✦), pulled live from the `techbydave/techbydave` repo. Drag an unscheduled idea onto a day to schedule it. Tap a day to see everything on it, or turn any post into a Short idea. |
 | **Ideas** | A board with Ideas → Planned → Making it → Posted. Drag cards between columns. |
 | **WebCreator** | Your freelance website business: links to webcreator.techbydave.com, Fiverr, Upwork and @webcreator.dave, your numbers (Instagram followers, clients, earnings, reviews; tap "Update numbers"), a Leads → Booked → Building → Delivered board for client work, and what you sell. Uses the existing tables, so no database update is needed. |
+| **Mail** | All your Resend inboxes in one place: read, reply, forward and send new email. See [Mail](#mail). |
 | **Weekly check-in** | A 30-second form for the apps without a free API (TikTok, X, Pinterest). |
 
 ## Where the numbers come from
@@ -134,6 +135,17 @@ Cost: the first 2 connected accounts are free, then $6/month each. X also bills 
 **Needs you** (Overview) lists deals that need attention and every blog draft still waiting on you.
 
 Setup (once): run the "Brand deals" and "Weekly goals" parts at the end of `supabase/schema.sql` in Supabase → SQL Editor. It also adds four starter goals and the brands you were already talking to.
+
+## Mail
+
+The **Mail** page puts every Resend inbox (dave@techbydave.com and any others you add) in one place. Switch between inboxes or see **All inboxes** together; browse Inbox, Sent, Archive, Spam and Trash; search; read whole conversations; **Reply**, **Reply all** or **Forward**; archive, delete or mark unread; and **Write** a new email from any inbox. New emails start a conversation in that inbox, so replies land back here. The sidebar shows your unread count, and the page checks for new mail every minute while it's open. Shortcuts: **G M** opens Mail, and **Write an email** is in Ctrl+K.
+
+Emails are shown in a locked-down frame with scripts turned off, so nothing in an email can run code in your dashboard. The `mail` Edge Function holds the Resend key; only signed-in admins can use it.
+
+Setup (once):
+1. Resend → **API Keys → Create API key** with **Full access** (reading inboxes needs it; a sending-only key can't list mail).
+2. Supabase → **Edge Functions → Secrets**: add `RESEND_API_KEY` with that key.
+3. The function is deployed from `supabase/functions/mail/index.ts` as `mail`, with "Verify JWT with legacy secret" off (it checks admin access itself).
 
 ## Notes
 

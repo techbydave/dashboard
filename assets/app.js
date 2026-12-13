@@ -10,6 +10,7 @@ import { DEAL_STAGES, DEAL_KINDS, CLOSED, dealAlert, dealTotals, nextStage, mone
 import { GOAL_KINDS, DEFAULT_GOALS, weekStart, goalProgress } from "./goals.js";
 import { createDraftEditor } from "./needsyou.js";
 import { createNotes } from "./notes.js";
+import { createMail, fetchUnread } from "./mail.js";
 import { createLearn } from "./learn.js";
 import { sessionAt, session } from "./learn-plan.js";
 import { logoTile } from "./logos.js";
@@ -924,9 +925,10 @@ const SUBS = {
   notes: "Plans, scripts and DMs. Saves as you type.",
   learn: "Your 8-month plan, one small lesson at a time.",
   ask: "Ask anything about your numbers, ideas and drafts.",
+  mail: "Every inbox in one place. Read, reply and send.",
   post: "Write once, then post to every account at once or schedule it.",
 };
-const TITLES = { overview: null, search: "Google Search", calendar: "Content calendar", ideas: "Ideas board", deals: "Brand deals", webcreator: "WebCreator", notes: "Notes", learn: "Learn to code", ask: "TechByDave AI", post: "Post to socials" };
+const TITLES = { overview: null, search: "Google Search", calendar: "Content calendar", ideas: "Ideas board", deals: "Brand deals", webcreator: "WebCreator", notes: "Notes", learn: "Learn to code", ask: "TechByDave AI", post: "Post to socials", mail: "Mail" };
 function route() {
   const v = (location.hash || "#overview").slice(1);
   state.view = TITLES.hasOwnProperty(v) ? v : "overview";
@@ -959,6 +961,7 @@ function renderAll() {
   if (state.view === "learn") renderLearn();
   if (state.view === "ask") renderAsk();
   if (state.view === "post") renderPost();
+  if (state.view === "mail") renderMail();
 }
 
 // ---------------------------------------------------------------------------
@@ -1012,6 +1015,20 @@ function renderAsk() {
     endpoint: `${(cfg.supabaseUrl || "").replace(/\/$/, "")}/functions/v1/ask-claude`,
     getToken: () => store.token(), getContext: chatContext, toast,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Mail (Resend inboxes)
+// ---------------------------------------------------------------------------
+const mailEndpoint = () => `${(cfg.supabaseUrl || "").replace(/\/$/, "")}/functions/v1/mail`;
+function setMailBadge(n) {
+  document.querySelectorAll("[data-mail-badge]").forEach((b) => { b.hidden = !n; b.textContent = n > 99 ? "99+" : String(n || ""); });
+}
+let mailUi = null, mailDemo = null, mailAt = 0;
+function renderMail() {
+  if (mailUi && mailDemo === store.demo) { if (Date.now() - mailAt > 30000) { mailAt = Date.now(); mailUi.refresh(); } return; }
+  mailUi?.stop(); mailDemo = store.demo; mailAt = Date.now();
+  mailUi = createMail({ root: $("#mail-root"), demo: store.demo, endpoint: mailEndpoint(), getToken: () => store.token(), toast, onUnread: setMailBadge });
 }
 
 // ---------------------------------------------------------------------------
@@ -1143,6 +1160,8 @@ async function enter() {
   $("#login").hidden = true; $("#boot").hidden = true; $("#app").hidden = false;
   cancelAnimationFrame(artRaf);
   syncRange(); route();
+  // Unread mail count for the sidebar (quietly skipped if Mail isn't connected yet)
+  fetchUnread({ demo: store.demo, endpoint: mailEndpoint(), getToken: () => store.token() }).then((n) => n != null && setMailBadge(n)).catch(() => {});
   // Blog drafts + posts load in the background from GitHub
   loadContent().then((c) => { state.content = c; state.contentNote = ""; renderAll(); })
     .catch(() => { state.content = store.demo ? demoContent : []; state.contentNote = store.demo ? "" : "Couldn't reach GitHub to load your drafts. Refresh to try again."; renderAll(); });

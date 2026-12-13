@@ -50,7 +50,7 @@ function toast(msg) {
 // Commands (used by the palette and by shortcuts)
 // ---------------------------------------------------------------------------
 const PAGES = [
-  ["overview", "Overview", "G O"], ["ask", "TechByDave AI", "G A"], ["calendar", "Calendar", "G C"], ["ideas", "Ideas", "G I"],
+  ["overview", "Overview", "G O"], ["ask", "TechByDave AI", "G A"], ["mail", "Mail", "G M"], ["calendar", "Calendar", "G C"], ["ideas", "Ideas", "G I"],
   ["post", "Post to socials", "G P"], ["notes", "Notes", "G N"], ["search", "Google Search", "G S"], ["deals", "Brand deals", "G D"],
   ["webcreator", "WebCreator", "G W"], ["learn", "Learn to code", "G L"],
 ];
@@ -66,12 +66,18 @@ function newNote() {
   let tries = 0; const t = setInterval(() => { const b = $("#notes-new"); if (b || ++tries > 20) { clearInterval(t); b?.click(); } }, 60);
 }
 
+function newEmail() {
+  go("mail");
+  let tries = 0; const t = setInterval(() => { const b = $("#mail-compose"); if (b || ++tries > 20) { clearInterval(t); b?.click(); } }, 80);
+}
+
 function commands() {
   return [
     ...PAGES.map(([k, label, keys]) => ({ id: "go-" + k, group: "Go to", label, keys, icon: "→", run: () => go(k) })),
     { id: "new-idea", group: "Create", label: "New idea", keys: "N", icon: "+", run: () => press({ "data-new-idea": "" }) },
     { id: "new-deal", group: "Create", label: "New brand deal", icon: "+", run: () => { go("deals"); setTimeout(() => press({ "data-new-deal": "" }), 80); } },
     { id: "new-note", group: "Create", label: "New note", icon: "+", run: newNote },
+    { id: "new-email", group: "Create", label: "Write an email", icon: "+", run: newEmail },
     { id: "checkin", group: "Create", label: "Weekly check-in", keys: "C", icon: "+", run: () => press({ "data-open": "checkin" }) },
     { id: "focus", group: "Dashboard", label: prefs.focus ? "Turn off Focus mode" : "Turn on Focus mode", keys: "F", icon: "◎", run: () => setFocus(!prefs.focus) },
     { id: "theme", group: "Dashboard", label: document.documentElement.dataset.theme === "light" ? "Switch to dark mode" : "Switch to light mode", keys: "T", icon: "◐", run: () => $("#theme-toggle")?.click() },
