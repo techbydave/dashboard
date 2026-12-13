@@ -1040,8 +1040,8 @@ body:not(.is-overview) .focus-btn { display: none; }
 /* Black pill buttons and toggles */
 :root[data-look="flux"] .btn { border-radius: 999px; background: #fff; border-color: var(--line-2); font-weight: 600; }
 :root[data-look="flux"] .btn:hover { background: var(--panel-2); }
-:root[data-look="flux"]:not([data-accent]) .btn.primary { background: #111114; border-color: #111114; color: #fff; box-shadow: none; }
-:root[data-look="flux"]:not([data-accent]) .btn.primary:hover { background: #2a2a31; }
+:root[data-look="flux"] .btn.primary { background: #111114; border-color: #111114; color: #fff; box-shadow: none; }
+:root[data-look="flux"] .btn.primary:hover { background: #2a2a31; }
 :root[data-look="flux"] .icon-btn { border-radius: 999px; background: #fff; border-color: var(--line-2); }
 :root[data-look="flux"] .seg { border-radius: 999px; background: #fff; border-color: var(--line); backdrop-filter: none; }
 :root[data-look="flux"] .seg button { border-radius: 999px; font-weight: 600; }
