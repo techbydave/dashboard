@@ -370,7 +370,10 @@ function renderUpNext(today) {
     ...soon.slice(0, 3).map((i) => `<button class="up-item" data-idea="${esc(i.id)}"><span class="when">${relDay(i.due, today)}</span><b>${esc(i.title)}</b><span class="tag">${esc(i.platform || "")}</span></button>`),
     ...drafts.slice(0, 3).map((d) => `<button class="up-item" data-draft="${esc(d.id)}"><span class="when">Draft</span><b>${esc(d.title)}</b><span class="tag ${draftTodo(d) ? "attn" : ""}">${draftLabel(d)}</span></button>`),
   ];
-  $("#upnext").innerHTML = items.length ? items.join("") : `<div class="empty-mini"><b>All caught up.</b><span class="muted">Nothing due in the next two weeks.</span><button class="btn ghost sm" data-new-idea>Add an idea</button></div>`;
+  const SHOW = 4, open = state.upAll || items.length <= SHOW + 1;
+  $("#upnext").innerHTML = items.length ? (open ? items : items.slice(0, SHOW)).join("")
+      + (open ? "" : `<button class="linkish small ny-more" type="button" data-up-all>Show ${items.length - SHOW} more</button>`)
+    : `<div class="empty-mini"><b>All caught up.</b><span class="muted">Nothing due in the next two weeks.</span><button class="btn ghost sm" data-new-idea>Add an idea</button></div>`;
   if (state.contentNote) $("#upnext").insertAdjacentHTML("beforeend", `<p class="muted small note">${esc(state.contentNote)}</p>`);
 }
 
@@ -1146,6 +1149,7 @@ $("#tab-more").addEventListener("click", () => $("#more-sheet").showModal());
 $("#more-close").addEventListener("click", () => $("#more-sheet").close());
 $("#more-sheet").addEventListener("click", (e) => { if (e.target.closest("a[data-view]") || e.target === e.currentTarget) $("#more-sheet").close(); });
 document.addEventListener("click", (e) => { if (e.target.closest("[data-needs-all]")) { state.needsAll = true; renderNeedsYou(todayIn(TZ)); } });
+document.addEventListener("click", (e) => { if (e.target.closest("[data-up-all]")) { state.upAll = true; renderUpNext(todayIn(TZ)); } });
 
 // ---------------------------------------------------------------------------
 // Start
