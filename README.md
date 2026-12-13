@@ -110,6 +110,8 @@ Setup (once):
 2. Run the "Saved TechByDave AI conversations" part of `supabase/schema.sql` (already done on the live project).
 3. The function is deployed from `supabase/functions/ask-claude/index.ts` with "Verify JWT with legacy secret" off, because it checks admin access itself.
 
+**OmniRoute (free models):** pick **OmniRoute** in the model menu to route the AI through your own [OmniRoute](https://github.com/cheaper-inference/OmniRoute) gateway, which spreads requests across free AI providers. Host OmniRoute somewhere the internet can reach (its repo has a Fly.io setup), create a key in its dashboard (**API Keys**), then add Supabase secrets `OMNIROUTE_URL` (e.g. `https://techbydave-omniroute.fly.dev`) and `OMNIROUTE_API_KEY`. Optional: `OMNIROUTE_MODEL` picks a route other than `auto` (e.g. `auto/fast`). The calendar and notes tools work when the routed model supports tool calls; web search is Claude-only.
+
 **Attach pictures and videos:** tap 📎, paste a screenshot (Ctrl+V) or drag files onto the chat. Photos and screenshots are shrunk before sending. Videos are sent as about 12 still frames with their timestamps (no sound), which is enough for feedback on the hook, captions, pacing, framing and cover. Full pictures are sent for the current visit only; saved chats keep small thumbnails.
 
 Gemini's free tier is rate-limited, and Google may use free-tier requests to improve its products, so don't paste anything private you wouldn't want used that way.

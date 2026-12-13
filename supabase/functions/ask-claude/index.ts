@@ -1,5 +1,6 @@
 // Supabase Edge Function: ask-claude  (powers "TechByDave AI" in the dashboard)
-// Chats with Claude (ANTHROPIC_API_KEY secret) or Google Gemini (free tier, GEMINI_API_KEY secret).
+// Chats with Claude (ANTHROPIC_API_KEY secret), Google Gemini (free tier, GEMINI_API_KEY secret) or
+// Dave's own OmniRoute gateway (OMNIROUTE_URL + OMNIROUTE_API_KEY secrets; OpenAI-compatible, free models).
 // Keys stay here on the server; the browser never sees them. Only signed-in dashboard admins
 // (public.is_admin()) can use it.
 //
@@ -11,11 +12,13 @@
 const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ??
   "https://dashboard.techbydave.com,https://techbydave.github.io,http://localhost:8765").split(",").map((s) => s.trim());
 // Dashboard model id -> provider + real model id. Gemini "latest" aliases follow Google's newest Flash models.
-const MODELS: Record<string, { provider: "gemini" | "claude"; id: string; fallback?: string }> = {
+const MODELS: Record<string, { provider: "gemini" | "claude" | "openai"; id: string; fallback?: string }> = {
   "claude-opus-5-5": { provider: "claude", id: "claude-opus-5-5" },
   "claude-sonnet-5-5": { provider: "claude", id: "claude-sonnet-5-5" },
   "gemini-flash": { provider: "gemini", id: "gemini-flash-latest", fallback: "gemini-flash-lite-latest" },
   "gemini-flash-lite": { provider: "gemini", id: "gemini-flash-lite-latest" },
+  // OmniRoute picks a model itself; OMNIROUTE_MODEL can name another route (e.g. auto/fast or provider/model).
+  "omniroute": { provider: "openai", id: "auto" },
 };
 const DEFAULT_MODEL = "claude-opus-5-5";
 const TZ = "America/Toronto";
@@ -277,12 +280,16 @@ Deno.serve(async (req) => {
     choice = MODELS["gemini-flash"];
     notice = "Claude isn't connected yet (add ANTHROPIC_API_KEY in Supabase → Edge Functions → Secrets), so Gemini answered this one.";
   }
+  if (choice.provider === "openai" && !(Deno.env.get("OMNIROUTE_URL") && Deno.env.get("OMNIROUTE_API_KEY"))) {
+    choice = MODELS["gemini-flash"];
+    notice = "OmniRoute isn't connected yet (add OMNIROUTE_URL and OMNIROUTE_API_KEY in Supabase → Edge Functions → Secrets), so Gemini answered this one.";
+  }
   const context = typeof body.context === "string" ? body.context.slice(0, 10_000) : "";
   const now = new Date();
   const today = now.toLocaleDateString("en-CA", { timeZone: TZ });
   const todayLong = now.toLocaleDateString("en-US", { timeZone: TZ, weekday: "long", year: "numeric", month: "long", day: "numeric" });
   const clock = now.toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
-  const engine = choice.provider === "gemini" ? "Google Gemini" : `Anthropic's Claude (${choice.id})`;
+  const engine = choice.provider === "gemini" ? "Google Gemini" : choice.provider === "openai" ? "Dave's OmniRoute gateway (free models)" : `Anthropic's Claude (${choice.id})`;
   const system = `${SYSTEM}
 
 Right now: ${todayLong} (${today}), ${clock} Toronto time.
@@ -317,8 +324,10 @@ ${choice.provider === "claude" ? "- You can search the web for current facts (pr
       };
       try {
         if (notice) send("status", { type: "status", text: notice, sticky: true });
-        if (choice.provider === "claude") await runClaude(choice.id, system, merged, { text, status, tool, breakRound: () => { pendingBreak = true; } });
-        else await runGemini(choice, system, merged, { text, status, tool, breakRound: () => { pendingBreak = true; } });
+        const io = { text, status, tool, breakRound: () => { pendingBreak = true; } };
+        if (choice.provider === "claude") await runClaude(choice.id, system, merged, io);
+        else if (choice.provider === "openai") await runOpenAI(Deno.env.get("OMNIROUTE_MODEL") || choice.id, system, merged, io);
+        else await runGemini(choice, system, merged, io);
       } catch (err) {
         send("error", { type: "error", error: { message: (err as Error).message || "Something went wrong." } });
       }
@@ -457,6 +466,52 @@ async function runGemini(choice: { id: string; fallback?: string }, system: stri
       responses.push({ functionResponse: { name: p.functionCall.name, response: res.ok ? { result: JSON.parse(res.content) } : { error: res.content } } });
     }
     contents.push({ role: "user", parts: responses });
+    out.breakRound();
+  }
+  out.text("\n\n(I stopped here because this took too many steps. Ask me to keep going.)");
+}
+
+// ---- OmniRoute (or any OpenAI-compatible gateway): Chat Completions with tool calls ------------------
+async function runOpenAI(model: string, system: string, msgs: Msg[], out: Out) {
+  const base = Deno.env.get("OMNIROUTE_URL")!.replace(/\/+$/, "").replace(/\/v1$/, "");
+  const key = Deno.env.get("OMNIROUTE_API_KEY")!;
+  const tools = TOOLS.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.parameters } }));
+  const convo: any[] = [{ role: "system", content: system }, ...msgs.map((m) => m.images?.length
+    ? { role: m.role, content: [...m.images.map((i) => ({ type: "image_url", image_url: { url: `data:${i.media_type};base64,${i.data}` } })), { type: "text", text: m.content }] }
+    : { role: m.role, content: m.content })];
+
+  for (let round = 0; round < MAX_ROUNDS; round++) {
+    const r = await fetch(`${base}/v1/chat/completions`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model, messages: convo, tools, stream: true, max_tokens: 8192 }),
+    });
+    if (!r.ok || !r.body) throw await apiError(r, "OmniRoute");
+    let said = "", finish = "";
+    const calls: { id: string; name: string; args: string }[] = [];
+    await readSSE(r.body, (m) => {
+      if (m.error) throw new Error(`OmniRoute: ${m.error.message ?? "error"}`);
+      const c = m.choices?.[0]; if (!c) return;
+      const d = c.delta ?? {};
+      if (typeof d.content === "string" && d.content) { said += d.content; out.text(d.content); }
+      for (const tc of d.tool_calls ?? []) {
+        const i = tc.index ?? calls.length;
+        calls[i] ??= { id: "", name: "", args: "" };
+        if (tc.id) calls[i].id = tc.id;
+        if (tc.function?.name) calls[i].name += tc.function.name;
+        if (tc.function?.arguments) calls[i].args += tc.function.arguments;
+      }
+      if (c.finish_reason) finish = c.finish_reason;
+    });
+    const list = calls.filter((c) => c && c.name);
+    if (!list.length || (finish && finish !== "tool_calls" && finish !== "function_call" && finish !== "stop")) return;
+    list.forEach((c, i) => { if (!c.id) c.id = `call_${round}_${i}`; });
+    convo.push({ role: "assistant", content: said || null, tool_calls: list.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: c.args || "{}" } })) });
+    for (const c of list) {
+      let input: unknown = {}; try { input = c.args ? JSON.parse(c.args) : {}; } catch { /* bad JSON: tool gets {} */ }
+      const res = await out.tool(c.name, input);
+      convo.push({ role: "tool", tool_call_id: c.id, content: res.content });
+    }
     out.breakRound();
   }
   out.text("\n\n(I stopped here because this took too many steps. Ask me to keep going.)");

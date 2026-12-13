@@ -15,6 +15,7 @@ export const MODELS = [
   ["claude-sonnet-5-5", "Claude Sonnet 5.5", "Quicker + web"],
   ["gemini-flash", "Gemini Flash", "Free"],
   ["gemini-flash-lite", "Gemini Flash-Lite", "Free, fastest"],
+  ["omniroute", "OmniRoute", "Your free-model gateway"],
 ];
 
 const SUGGESTIONS = [
