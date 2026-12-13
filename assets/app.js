@@ -3,7 +3,7 @@
 //   Demo: no settings yet (or ?demo) -> sample numbers, clearly labelled.
 
 import { series, dailyFilled, growth, periodCompare, lastEntryDay, compact, signed, monthGrid, addDays, daysBetween, todayIn, sum, valueOn } from "./metrics.js";
-import { areaChart, sparkline, tableHTML } from "./charts.js";
+import { areaChart, sparkline, bars, gauge, tableHTML } from "./charts.js";
 import { loadContent } from "./content.js";
 import { demoRows, demoIdeas, demoContent, demoSearchTop, demoDeals } from "./demo.js";
 import { DEAL_STAGES, DEAL_KINDS, CLOSED, dealAlert, dealTotals, nextStage, money } from "./deals.js";
@@ -189,6 +189,8 @@ function toast(msg) {
   const t = $("#toast"); t.textContent = msg; t.classList.add("show");
   clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2800);
 }
+// Little trend charts: pill bars in the Studio look, a line in Midnight glass.
+const spark = (data, o) => (document.documentElement.dataset.look === "flux" ? bars(data, { w: 200, h: o.h }) : sparkline(data, o));
 function greeting() { const h = new Date().getHours(); return h < 5 ? "Up late, Dave?" : h < 12 ? "Good morning, Dave" : h < 18 ? "Good afternoon, Dave" : "Good evening, Dave"; }
 function deltaChip(v, { pct = false, suffix = "" } = {}) {
   if (v == null || isNaN(v)) return `<span class="delta flat">No change data</span>`;
@@ -251,7 +253,7 @@ function renderOverview() {
     <article class="kpi" style="--i:${i}">
       <div class="kpi-top"><span class="kpi-label">${t.label}</span>${t.delta}</div>
       <div class="kpi-num">${t.value}</div>
-      <div class="kpi-foot"><span class="muted small">${t.sub}</span>${t.spark.length > 1 ? sparkline(t.spark, { w: 104, h: 30 }) : ""}</div>
+      <div class="kpi-foot"><span class="muted small">${t.sub}</span>${t.spark.length > 1 ? spark(t.spark, { w: 104, h: 30 }) : ""}</div>
     </article>`).join("");
 
   renderUpNext(to);
@@ -277,7 +279,7 @@ function renderOverview() {
     return `<article class="plat" style="--i:${i}">
       <header>${logoTile(p)}<div><h3>${p.name}</h3><span class="muted small">${how}</span></div>${g.now != null ? deltaChip(g.change) : ""}</header>
       ${g.now != null
-        ? `<div class="plat-num">${compact(g.now)}<span>${p.unit}</span></div>${sparkline(inRange, { w: 220, h: 44 })}
+        ? `<div class="plat-num">${compact(g.now)}<span>${p.unit}</span></div>${spark(inRange, { w: 220, h: 44 })}
            <p class="muted small">Updated ${relDay(last.day, to).toLowerCase() === "today" ? "today" : fmt(last.day, { month: "short", day: "numeric" })}</p>`
         : `<div class="plat-empty">${p.manual ? `<button class="btn ghost sm" data-open="checkin">Add your first numbers</button>` : `<span class="muted small">Connects automatically once its key is added (see the README).</span>`}</div>`}
     </article>`;
@@ -334,7 +336,7 @@ function renderSearch() {
     <article class="kpi" style="--i:${i}">
       <div class="kpi-top"><span class="kpi-label">${t.label}</span>${t.delta}</div>
       <div class="kpi-num">${t.value}</div>
-      <div class="kpi-foot"><span class="muted small">${t.sub}</span>${t.spark.length > 1 ? sparkline(t.spark, { w: 104, h: 30 }) : ""}</div>
+      <div class="kpi-foot"><span class="muted small">${t.sub}</span>${t.spark.length > 1 ? spark(t.spark, { w: 104, h: 30 }) : ""}</div>
     </article>`).join("");
   $("#clicks-total").textContent = compact(clicks.cur);
   $("#impr-total").textContent = compact(impr.cur);
@@ -505,7 +507,7 @@ function renderWebCreator() {
     const delta = g.change == null || pts.length < 2 ? "" : deltaChip(g.change, { suffix: n.money ? " CAD" : "" });
     const sub = last ? `${esc(n.hint)} · updated ${relDay(last.day, today).toLowerCase()}` : `${esc(n.hint)} · not entered yet`;
     return `<article class="kpi" style="--i:${i}"><div class="kpi-top"><span class="kpi-label">${esc(n.label)}</span>${delta}</div>
-      <div class="kpi-num">${value}</div><div class="kpi-foot"><span class="muted small">${sub}</span>${pts.length > 1 ? sparkline(pts.slice(-30), { w: 104, h: 30 }) : ""}</div></article>`;
+      <div class="kpi-num">${value}</div><div class="kpi-foot"><span class="muted small">${sub}</span>${pts.length > 1 ? spark(pts.slice(-30), { w: 104, h: 30 }) : ""}</div></article>`;
   }).join("");
   $("#wc-board").innerHTML = clientBoard(state.ideas).map(({ key, label, items }) => `<section class="col" data-stage="${key}">
       <header><h2>${label}</h2><span class="count">${items.length}</span></header>
@@ -609,7 +611,8 @@ function renderGoals(today) {
   const ctx = { today, rows: state.rows, content: state.content, ticks: state.ticks };
   const all = state.goals.map((g) => ({ g, p: goalProgress(g, ctx) }));
   const met = all.filter((x) => x.p.met).length;
-  box.innerHTML = all.map(({ g, p }) => `
+  const share = all.reduce((n, x) => n + Math.min(1, x.p.pct || 0), 0) / all.length;
+  box.innerHTML = `<div class="goal-gauge">${gauge(share, { label: "Week done" })}</div>` + all.map(({ g, p }) => `
     <div class="goal ${p.met ? "met" : ""}">
       <div class="goal-top"><b>${esc(g.title)}</b><span class="goal-num">${p.done == null ? "–" : compact(p.done)}<span class="muted">/${compact(p.target)}</span></span></div>
       <div class="goal-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${p.target}" aria-valuenow="${p.done ?? 0}" aria-label="${esc(g.title)}"><i style="width:${Math.round(p.pct * 100)}%"></i></div>
@@ -941,6 +944,9 @@ function route() {
   $("#range").hidden = !["overview", "search"].includes(state.view);
   renderAll();
 }
+// The Studio look shows the menu as icons only, so each link and button gets its name as a tooltip.
+document.querySelectorAll(".nav a, .side-foot > .btn").forEach((a) => { a.title = a.textContent.trim().replace(/\d+$/, "").trim(); });
+document.querySelectorAll(".side-search").forEach((b) => { b.title = "Search (Ctrl K)"; });
 // Pages cross-fade when you switch (skipped if you prefer less motion)
 window.addEventListener("hashchange", () => {
   if (!document.startViewTransition || REDUCED || $("#app").hidden) return route();

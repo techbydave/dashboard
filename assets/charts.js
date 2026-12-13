@@ -119,6 +119,36 @@ export function sparkline(data, { w = 120, h = 36 } = {}) {
   return `<svg class="spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><path d="${d}"/><circle cx="${x(li)}" cy="${y(data[li].value)}" r="3"/></svg>`;
 }
 
+// Pill bars on pale tracks (the Studio look): the last two weeks; days above average get the second color.
+export function bars(data, { w = 200, h = 38, max = 14 } = {}) {
+  const pts = data.slice(-max);
+  if (pts.length < 2) return `<svg class="spark bars" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="${w}" y1="${h - 1}" y2="${h - 1}" class="spark-empty"/></svg>`;
+  const vals = pts.map((d) => Number(d.value) || 0);
+  const hi = Math.max(...vals) || 1, avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+  const step = w / pts.length, bw = Math.max(2, Math.min(step * 0.56, 11));
+  const rects = vals.map((v, i) => {
+    const bh = Math.max(h * 0.12, (v / hi) * (h - 2));
+    const cls = i === vals.length - 1 ? "now" : v > avg ? "up" : "";
+    const x = (i * step + (step - bw) / 2).toFixed(2), r = (bw / 2).toFixed(2);
+    return `<rect class="trk" x="${x}" y="0" width="${bw.toFixed(2)}" height="${h}" rx="${r}"/><rect class="${cls}" x="${x}" y="${(h - bh).toFixed(2)}" width="${bw.toFixed(2)}" height="${bh.toFixed(2)}" rx="${r}"/>`;
+  }).join("");
+  return `<svg class="spark bars" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${rects}</svg>`;
+}
+
+// Half-circle gauge for a 0..1 share, in three colored bands.
+export function gauge(share, { label = "", size = 168 } = {}) {
+  const v = Math.max(0, Math.min(1, Number(share) || 0));
+  const r = 62, cx = 84, cy = 80, len = Math.PI * r;
+  const arc = `M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`;
+  const seg = (from, to, cls) => {
+    const a = Math.max(0, Math.min(v, to) - from);
+    return a > 0 ? `<path class="g-${cls}" d="${arc}" pathLength="1" stroke-dasharray="${a} 1" stroke-dashoffset="${-from}"/>` : "";
+  };
+  return `<svg class="gauge" viewBox="0 0 168 96" width="${size}" role="img" aria-label="${label} ${Math.round(v * 100)}%">
+    <path class="g-track" d="${arc}"/>${seg(0, 0.4, "a")}${seg(0.4, 0.75, "b")}${seg(0.75, 1, "c")}
+    <text x="${cx}" y="${cy - 22}" class="g-label">${label}</text><text x="${cx}" y="${cy - 2}" class="g-num">${Math.round(v * 100)}%</text></svg>`;
+}
+
 export function tableHTML(data, label) {
   return `<table class="data-table"><thead><tr><th>Day</th><th>${label}</th></tr></thead><tbody>${data.slice().reverse().map((d) =>
     `<tr><td>${fmtDay(d.day, { weekday: "short", month: "short", day: "numeric" })}</td><td>${Math.round(d.value).toLocaleString("en-CA")}</td></tr>`).join("")}</tbody></table>`;

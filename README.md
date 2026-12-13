@@ -174,6 +174,6 @@ The `blog-drafts` function (`supabase/functions/blog-drafts/index.ts`) is deploy
 ## Shortcuts and personal settings
 
 - **Ctrl+K** (or **⌘K**, **/** or **?**): search pages and actions, then press Enter.
-- **G** then a letter jumps to a page: **O** Overview, **A** AI, **C** Calendar, **I** Ideas, **P** Post, **N** Notes, **S** Search, **D** Deals, **W** WebCreator, **L** Learn.
-- **N** new idea · **C** weekly check-in · **F** Focus mode (the Overview shows only this week's work) · **T** light or dark · **,** customize.
-- **Customize** (the gear next to Search, or **,**): accent color, roomy or compact spacing, and which Overview sections show, in what order. Saved on each device.
+- **G** then a letter jumps to a page: **O** Overview, **A** AI, **M** Mail, **C** Calendar, **I** Ideas, **P** Post, **N** Notes, **S** Search, **D** Deals, **W** WebCreator, **L** Learn.
+- **N** new idea · **C** weekly check-in · **F** Focus mode (the Overview shows only this week's work) · **T** light or dark (Midnight glass) · **,** customize.
+- **Customize** (the gear next to Search, or **,**): the look (**Studio**, the default: white cards, a black icon rail down the left and soft lavender; or **Midnight glass**: the dark night-sky look with the full side menu), accent color, roomy or compact spacing, and which Overview sections show, in what order. Saved on each device.

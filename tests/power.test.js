@@ -39,3 +39,9 @@ test("smooth chart line passes through every point and never overshoots", () => 
   assert.ok(Math.min(...ys) >= 20 && Math.max(...ys) <= 100);
   assert.equal(smoothPath([]), "");
 });
+
+test("the Flux look is the default and unknown looks fall back to it", () => {
+  assert.equal(normalizePrefs(null).look, "flux");
+  assert.equal(normalizePrefs({ look: "midnight" }).look, "midnight");
+  assert.equal(normalizePrefs({ look: "neon" }).look, "flux");
+});

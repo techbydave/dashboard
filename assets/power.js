@@ -6,7 +6,7 @@
 //   - The night sky: a slow field of stars behind the app (dark theme only)
 // Everything here is saved on this device (localStorage), like the theme.
 
-import { ACCENTS, BLOCKS, normalizePrefs, matchCommands } from "./prefs.js";
+import { LOOKS, ACCENTS, BLOCKS, normalizePrefs, matchCommands } from "./prefs.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -20,8 +20,23 @@ const KEY = "tbd-prefs";
 let prefs = normalizePrefs((() => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { return {}; } })());
 function save() { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* private mode */ } }
 
+// Studio is a light look, so it always uses the light colors; Midnight glass follows your light/dark choice.
+function savedTheme() {
+  try { const t = localStorage.getItem("tbd-theme"); if (t === "light" || t === "dark") return t; } catch { /* private mode */ }
+  return matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+}
+function applyLook() {
+  const root = document.documentElement, flux = prefs.look === "flux";
+  if (flux) root.dataset.look = "flux"; else delete root.dataset.look;
+  const theme = flux ? "light" : savedTheme();
+  if (root.getAttribute("data-theme") !== theme) root.setAttribute("data-theme", theme);
+  document.querySelector("meta[name=theme-color]")?.setAttribute("content", flux ? "#ededf0" : theme === "light" ? "#f2f4fa" : "#070a14");
+  const label = $("#theme-label"); if (label) label.textContent = theme;
+}
+
 function applyPrefs() {
   const root = document.documentElement;
+  applyLook();
   if (prefs.accent === "amber") delete root.dataset.accent; else root.dataset.accent = prefs.accent;
   if (prefs.density === "roomy") delete root.dataset.density; else root.dataset.density = prefs.density;
   document.querySelectorAll("#view-overview .ov-block").forEach((el) => {
@@ -80,11 +95,13 @@ function commands() {
     { id: "new-email", group: "Create", label: "Write an email", icon: "+", run: newEmail },
     { id: "checkin", group: "Create", label: "Weekly check-in", keys: "C", icon: "+", run: () => press({ "data-open": "checkin" }) },
     { id: "focus", group: "Dashboard", label: prefs.focus ? "Turn off Focus mode" : "Turn on Focus mode", keys: "F", icon: "◎", run: () => setFocus(!prefs.focus) },
-    { id: "theme", group: "Dashboard", label: document.documentElement.dataset.theme === "light" ? "Switch to dark mode" : "Switch to light mode", keys: "T", icon: "◐", run: () => $("#theme-toggle")?.click() },
+    ...LOOKS.filter(([k]) => k !== prefs.look).map(([k, label]) => ({ id: "look-" + k, group: "Dashboard", label: `Switch to the ${label} look`, icon: "◐",
+      run: () => { prefs.look = k; save(); applyPrefs(); toast(`${label} look`); } })),
+    prefs.look === "flux" ? null : { id: "theme", group: "Dashboard", label: document.documentElement.dataset.theme === "light" ? "Switch to dark mode" : "Switch to light mode", keys: "T", icon: "◐", run: () => $("#theme-toggle")?.click() },
     { id: "settings", group: "Dashboard", label: "Customize dashboard", keys: ",", icon: "⚙", run: openSettings },
     ...ACCENTS.filter(([k]) => k !== prefs.accent).map(([k, label]) => ({ id: "accent-" + k, group: "Dashboard", label: `Accent color: ${label}`, icon: "●", accent: k,
       run: () => { prefs.accent = k; save(); applyPrefs(); toast(`Accent color: ${label}`); } })),
-  ];
+  ].filter(Boolean);
 }
 
 // ---------------------------------------------------------------------------
@@ -139,6 +156,9 @@ function drawSettings() {
   set.innerHTML = `
     <div class="sheet-head"><h2 id="set-title">Make it yours</h2><button class="icon-btn" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
     <p class="muted small set-note">Saved on this device.</p>
+    <h3 class="set-h">Look</h3>
+    <div class="looks" role="radiogroup" aria-label="Look">${LOOKS.map(([k, label, desc]) =>
+      `<button type="button" role="radio" class="look-pick look-${k}" aria-checked="${prefs.look === k}" data-look="${k}"><i aria-hidden="true"></i><b>${label}</b><span class="muted small">${desc}</span></button>`).join("")}</div>
     <h3 class="set-h">Accent color</h3>
     <div class="swatches" role="radiogroup" aria-label="Accent color">${ACCENTS.map(([k, label]) =>
       `<button type="button" role="radio" class="swatch sw-${k}" aria-checked="${prefs.accent === k}" data-accent="${k}"><i aria-hidden="true"></i>${label}</button>`).join("")}</div>
@@ -165,10 +185,11 @@ set.addEventListener("click", (e) => {
   if (t === set || t.closest("[data-close]")) return set.close();
   const a = t.closest("[data-accent]"); if (a) { prefs.accent = a.dataset.accent; }
   const d = t.closest("[data-density]"); if (d) { prefs.density = d.dataset.density; }
+  const lk = t.closest("[data-look]"); if (lk) { prefs.look = lk.dataset.look; }
   const m = t.closest("[data-move]");
   if (m) { const i = prefs.order.indexOf(m.dataset.move), j = i + Number(m.dataset.dir); if (j >= 0 && j < prefs.order.length) [prefs.order[i], prefs.order[j]] = [prefs.order[j], prefs.order[i]]; }
   if (t.closest("[data-reset]")) { prefs = normalizePrefs({}); toast("Back to the default look"); }
-  if (a || d || m || t.closest("[data-reset]")) { save(); applyPrefs(); const f = document.activeElement?.getAttribute?.("data-move"); drawSettings(); if (m) set.querySelector(`[data-move="${f}"][data-dir="${m.dataset.dir}"]`)?.focus(); }
+  if (a || d || m || lk || t.closest("[data-reset]")) { save(); applyPrefs(); const f = document.activeElement?.getAttribute?.("data-move"); drawSettings(); if (m) set.querySelector(`[data-move="${f}"][data-dir="${m.dataset.dir}"]`)?.focus(); }
 });
 set.addEventListener("change", (e) => {
   const s = e.target.closest("[data-show]");
@@ -193,7 +214,7 @@ document.addEventListener("keydown", (e) => {
   if (k === ",") return openSettings();
   if (k === "n") return press({ "data-new-idea": "" });
   if (k === "c") return press({ "data-open": "checkin" });
-  if (k === "t") return $("#theme-toggle")?.click();
+  if (k === "t") { if (prefs.look === "flux") return toast("Studio is a light look. Switch to Midnight glass in Customize for dark mode."); return $("#theme-toggle")?.click(); }
 });
 document.addEventListener("click", (e) => {
   if (e.target.closest("[data-palette]")) { e.preventDefault(); openPalette(); }
