@@ -209,3 +209,31 @@ drop policy if exists "admin learn" on public.learn_ticks;
 create policy "admin learn" on public.learn_ticks for all using (public.is_admin()) with check (public.is_admin());
 grant select, insert, update, delete on public.learn_ticks to authenticated;
 grant all on public.learn_ticks to service_role;
+
+-- ---------------------------------------------------------------------------
+-- Saved TechByDave AI conversations (admins only).
+create table if not exists public.ai_chats (
+  id          uuid primary key default gen_random_uuid(),
+  title       text not null default 'New chat' check (char_length(title) <= 120),
+  model       text check (char_length(model) <= 60),
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+create index if not exists ai_chats_updated on public.ai_chats (updated_at desc);
+alter table public.ai_chats enable row level security;
+drop policy if exists "admin ai chats" on public.ai_chats;
+create policy "admin ai chats" on public.ai_chats for all using (public.is_admin()) with check (public.is_admin());
+
+create table if not exists public.ai_messages (
+  id          uuid primary key default gen_random_uuid(),
+  chat_id     uuid not null references public.ai_chats(id) on delete cascade,
+  role        text not null check (role in ('user', 'assistant')),
+  content     text not null default '' check (char_length(content) <= 60000),
+  files       jsonb not null default '[]'::jsonb,   -- small thumbnails and notes, not the full pictures
+  actions     jsonb not null default '[]'::jsonb,   -- what the AI changed in the dashboard
+  created_at  timestamptz not null default now()
+);
+create index if not exists ai_messages_chat on public.ai_messages (chat_id, created_at);
+alter table public.ai_messages enable row level security;
+drop policy if exists "admin ai messages" on public.ai_messages;
+create policy "admin ai messages" on public.ai_messages for all using (public.is_admin()) with check (public.is_admin());

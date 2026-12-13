@@ -99,14 +99,18 @@ The page tells search engines not to index it (`noindex` and `robots.txt`).
 
 ## TechByDave AI
 
-The **TechByDave AI** page is a chat assistant that knows your brand and sees a summary of your current numbers, ideas and drafts. It runs on **Google Gemini's free tier** by default, with Claude as an optional paid upgrade. API keys never touch the browser: they live in a Supabase Edge Function (`supabase/functions/ask-claude`) that only signed-in dashboard admins can call.
+The **TechByDave AI** page is your assistant. It knows your brand, sees a summary of your numbers, ideas and drafts, and can **do things in the dashboard**: plan content and add it to your calendar, move or rename calendar items, read and save notes, and check your brand deals. With Claude it also **searches the web** for current prices, launches and reviews. When it changes something, a card under its answer says what it did, with a link to see it.
+
+**Saved chats:** every conversation is saved (Supabase tables `ai_chats` and `ai_messages`) and listed on the left, grouped by date. Search, rename or delete them (tap the bin twice). On a phone, the ☰ button opens the list.
+
+**Models:** Claude Opus 5.5 (the default, smartest) and Claude Sonnet 5.5 (quicker) need an Anthropic key and can search the web; Gemini Flash and Flash-Lite are free. If Claude isn't connected yet, Gemini answers and the chat says so. API keys never touch the browser: they live in the `ask-claude` Edge Function, which only signed-in admins can call, and its tools use your own sign-in.
 
 Setup (once):
-1. Get a free key at **aistudio.google.com → Get API key**.
-2. Supabase → **Edge Functions → Secrets**: add `GEMINI_API_KEY`. (Optional: add `ANTHROPIC_API_KEY` too, to use the Claude models in the picker.)
-3. The function is deployed from `supabase/functions/ask-claude/index.ts` (Edge Functions → ask-claude → Code). Its "Verify JWT with legacy secret" setting is off because the function checks admin access itself.
+1. For Claude: **console.anthropic.com → API Keys**, then Supabase → **Edge Functions → Secrets**: add `ANTHROPIC_API_KEY`. For the free models: get a key at **aistudio.google.com** and add `GEMINI_API_KEY`.
+2. Run the "Saved TechByDave AI conversations" part of `supabase/schema.sql` (already done on the live project).
+3. The function is deployed from `supabase/functions/ask-claude/index.ts` with "Verify JWT with legacy secret" off, because it checks admin access itself.
 
-**Attach pictures and videos:** tap 📎, paste a screenshot (Ctrl+V) or drag files onto the chat. Photos and screenshots are shrunk before sending. Videos are sent as about 12 still frames with their timestamps (no sound), which is enough for feedback on the hook, captions, pacing, framing and cover. Pictures stay for the current visit only; saved chats keep small thumbnails.
+**Attach pictures and videos:** tap 📎, paste a screenshot (Ctrl+V) or drag files onto the chat. Photos and screenshots are shrunk before sending. Videos are sent as about 12 still frames with their timestamps (no sound), which is enough for feedback on the hook, captions, pacing, framing and cover. Full pictures are sent for the current visit only; saved chats keep small thumbnails.
 
 Gemini's free tier is rate-limited, and Google may use free-tier requests to improve its products, so don't paste anything private you wouldn't want used that way.
 

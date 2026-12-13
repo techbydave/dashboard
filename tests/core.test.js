@@ -333,3 +333,30 @@ test("learn plan: current session, streak, missed and progress", () => {
   assert.deepEqual(missed(done, "2027-01-11"), [2]);
   assert.deepEqual(phaseProgress(PHASES[0], done), { done: 4, total: 15 });
 });
+
+import { chatTitle, chatGroup } from "../assets/chat.js";
+test("chat names come from the first message", () => {
+  assert.equal(chatTitle("  Plan my   week  "), "Plan my week");
+  assert.ok(chatTitle("x".repeat(30) + " " + "y".repeat(40)).endsWith("…"));
+  assert.ok(chatTitle("x".repeat(30) + " " + "y".repeat(40)).length <= 61);
+  assert.equal(chatTitle("", [{ kind: "video" }]), "Video review");
+  assert.equal(chatTitle("", [{ kind: "image" }]), "Screenshot");
+});
+test("chat list groups by how recent", () => {
+  const now = new Date("2026-12-13T12:00:00");
+  assert.equal(chatGroup("2026-12-13T08:00:00", now), "Today");
+  assert.equal(chatGroup("2026-12-12T23:00:00", now), "Yesterday");
+  assert.equal(chatGroup("2026-12-09T10:00:00", now), "Previous 7 days");
+  assert.equal(chatGroup("2026-11-20T10:00:00", now), "Previous 30 days");
+  assert.equal(chatGroup("2026-01-01T10:00:00", now), "Older");
+});
+test("the stream also carries status and dashboard actions", () => {
+  const ev = (o) => `event: x\ndata: ${JSON.stringify(o)}\n\n`;
+  const seen = { text: "", status: [], actions: [] };
+  parseSSE(ev({ type: "status", text: "Searching the web…" }) + ev({ type: "content_block_delta", delta: { type: "text_delta", text: "Done" } })
+    + ev({ type: "action", action: { kind: "calendar", label: "Added to your calendar", detail: "Short · Thu, Dec 17" } }),
+    (t) => (seen.text += t), { status: (t) => seen.status.push(t), action: (a) => seen.actions.push(a.kind) });
+  assert.equal(seen.text, "Done");
+  assert.deepEqual(seen.status, ["Searching the web…"]);
+  assert.deepEqual(seen.actions, ["calendar"]);
+});

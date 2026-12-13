@@ -14,7 +14,7 @@ import { createMail, fetchUnread } from "./mail.js";
 import { createLearn } from "./learn.js";
 import { sessionAt, session } from "./learn-plan.js";
 import { logoTile } from "./logos.js";
-import { createChat } from "./chat.js";
+import { localChatDb, createChat } from "./chat.js";
 import { createPoster } from "./post.js";
 import { WC_SOURCE, WC_SITE, WC_LINKS, WC_NUMBERS, WC_STAGES, WC_OFFER, clientBoard, isClientWork } from "./webcreator.js";
 
@@ -942,6 +942,7 @@ function route() {
   document.querySelectorAll("[data-view]").forEach((a) => a.setAttribute("aria-current", a.dataset.view === state.view ? "page" : "false"));
   $("#page-title").textContent = TITLES[state.view] || greeting();
   document.body.classList.toggle("is-overview", state.view === "overview");
+  document.body.classList.toggle("is-ask", state.view === "ask");
   if (state.view !== "overview") $("#top-sub").textContent = SUBS[state.view] || "";
   const more = $("#more-sheet"); if (more?.open) more.close();
   $("#range").hidden = !["overview", "search"].includes(state.view);
@@ -1023,7 +1024,30 @@ function renderAsk() {
     root: $("#ask-root"), demo: store.demo,
     endpoint: `${(cfg.supabaseUrl || "").replace(/\/$/, "")}/functions/v1/ask-claude`,
     getToken: () => store.token(), getContext: chatContext, toast,
+    db: store.demo ? localChatDb() : chatDb(store.db), onAction: afterAiAction,
   });
+}
+// Saved conversations live in Supabase (ai_chats / ai_messages).
+function chatDb(db) {
+  const ok = ({ data, error }) => { if (error) throw error; return data; };
+  return {
+    async list() { return ok(await db.from("ai_chats").select("id,title,model,updated_at").order("updated_at", { ascending: false }).limit(200)); },
+    async messages(id) { return ok(await db.from("ai_messages").select("role,content,files,actions,created_at").eq("chat_id", id).order("created_at")); },
+    async create({ title, model }) { return ok(await db.from("ai_chats").insert({ title, model }).select("id,title,model,updated_at").single()); },
+    async add(id, m) {
+      ok(await db.from("ai_messages").insert({ chat_id: id, ...m }));
+      ok(await db.from("ai_chats").update({ updated_at: new Date().toISOString() }).eq("id", id));
+    },
+    async rename(id, title) { ok(await db.from("ai_chats").update({ title }).eq("id", id)); },
+    async remove(id) { ok(await db.from("ai_chats").delete().eq("id", id)); },
+  };
+}
+// When the AI changes the calendar or notes, show the change everywhere right away.
+let aiRefresh = null;
+function afterAiAction(a) {
+  if (a.kind === "note") notesUi = null;
+  clearTimeout(aiRefresh);
+  aiRefresh = setTimeout(async () => { try { state.ideas = await store.ideas(); renderAll(); } catch { /* next load picks it up */ } }, 400);
 }
 
 // ---------------------------------------------------------------------------
