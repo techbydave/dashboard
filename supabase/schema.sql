@@ -211,7 +211,7 @@ grant select, insert, update, delete on public.learn_ticks to authenticated;
 grant all on public.learn_ticks to service_role;
 
 -- ---------------------------------------------------------------------------
--- Saved TechByDave AI conversations (admins only).
+-- Saved Dave AI conversations (admins only).
 create table if not exists public.ai_chats (
   id          uuid primary key default gen_random_uuid(),
   title       text not null default 'New chat' check (char_length(title) <= 120),

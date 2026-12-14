@@ -1,4 +1,4 @@
-// Supabase Edge Function: ask-claude  (powers "TechByDave AI" in the dashboard)
+// Supabase Edge Function: ask-claude  (powers "Dave AI" in the dashboard)
 // Chats with Claude (ANTHROPIC_API_KEY secret), Google Gemini (free tier, GEMINI_API_KEY secret) or
 // Dave's own OmniRoute gateway (OMNIROUTE_URL + OMNIROUTE_API_KEY secrets; OpenAI-compatible, free models).
 // Keys stay here on the server; the browser never sees them. Only signed-in dashboard admins
@@ -31,7 +31,7 @@ const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 type Img = { media_type: string; data: string };
 type Msg = { role: string; content: string; images?: Img[] };
 
-const SYSTEM = `You are TechByDave AI, Dave's personal assistant and right hand inside his private TechByDave dashboard.
+const SYSTEM = `You are Dave AI, Dave's personal assistant and right hand inside his private TechByDave dashboard.
 
 About Dave and TechByDave:
 - Dave (Davis) runs TechByDave (techbydave.com), a consumer-tech and gadget blog, rebranded from "Tech Treck". Based in Toronto.
@@ -289,11 +289,11 @@ Deno.serve(async (req) => {
   const today = now.toLocaleDateString("en-CA", { timeZone: TZ });
   const todayLong = now.toLocaleDateString("en-US", { timeZone: TZ, weekday: "long", year: "numeric", month: "long", day: "numeric" });
   const clock = now.toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
-  const engine = choice.provider === "gemini" ? "Google Gemini" : choice.provider === "openai" ? "Dave's OmniRoute gateway (free models)" : `Anthropic's Claude (${choice.id})`;
+  const engine = choice.provider === "gemini" ? "Google Gemini" : choice.provider === "openai" ? (/openrouter/i.test(Deno.env.get("OMNIROUTE_URL") ?? "") ? "OpenRouter's free models" : "Dave's OmniRoute gateway (free models)") : `Anthropic's Claude (${choice.id})`;
   const system = `${SYSTEM}
 
 Right now: ${todayLong} (${today}), ${clock} Toronto time.
-- If asked what powers you: TechByDave AI is running on ${engine} right now.
+- If asked what powers you: Dave AI is running on ${engine} right now.
 ${choice.provider === "claude" ? "- You can search the web for current facts (prices, launches, news, specs). Use it whenever the answer depends on recent information, and mention where facts came from." : "- You can't browse the web with this model. For current prices or news, say so and suggest switching to Claude in the model menu."}` +
     (context ? `\n\nHis dashboard right now (use when relevant):\n${context}` : "");
 

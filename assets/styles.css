@@ -422,7 +422,7 @@ dialog::backdrop { background: rgba(4,6,14,.6); backdrop-filter: blur(3px); }
 .mono.logo.logo-pinterest svg { width: 28px; height: 28px; }
 .logo-newsletter { background: linear-gradient(135deg, #1b6fd1, #7fd6ff); }
 
-/* TechByDave AI chat */
+/* Dave AI chat */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .chat { display: grid; grid-template-rows: auto 1fr auto auto; gap: 12px; height: calc(100dvh - 150px); min-height: 460px; max-width: 860px; margin: 0 auto; }
 .chat-bar { display: flex; gap: 10px; justify-content: space-between; align-items: center; }
@@ -1142,7 +1142,7 @@ body:not(.is-overview) .focus-btn { display: none; }
 .look-pick[aria-checked=true] { border-color: var(--beacon); box-shadow: 0 0 0 3px color-mix(in srgb, var(--beacon) 22%, transparent); }
 .look-pick b { font-weight: 600; }
 
-/* =================== TechByDave AI: chat with saved conversations =================== */
+/* =================== Dave AI: chat with saved conversations =================== */
 .ai { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; height: calc(100dvh - 190px); min-height: 520px; }
 .ai-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; padding: 12px; border-radius: var(--r); background: var(--panel); border: 1px solid var(--line); }
 .ai-side .btn.block { width: 100%; justify-content: center; }

@@ -1,4 +1,4 @@
-// "TechByDave AI" chat page. Talks to the ask-claude Supabase Edge Function, which holds the
+// "Dave AI" chat page. Talks to the ask-claude Supabase Edge Function, which holds the
 // API keys (Claude, Google Gemini) and streams the reply back here. The AI can change the dashboard
 // (calendar, notes) through tools on the server; those changes arrive here as "action" events.
 // Conversations are saved (Supabase tables ai_chats / ai_messages) and listed on the left.
@@ -213,7 +213,7 @@ export function createChat({ root, demo, endpoint, getToken, getContext, toast, 
         <div class="chat-log" id="chat-log" aria-live="polite"></div>
         <form class="chat-compose" id="chat-form">
           <div class="chat-attach-row" id="chat-attach" hidden></div>
-          <textarea id="chat-input" rows="1" placeholder="Ask anything…" aria-label="Message TechByDave AI"></textarea>
+          <textarea id="chat-input" rows="1" placeholder="Ask anything…" aria-label="Message Dave AI"></textarea>
           <div class="compose-row">
             <button class="chat-clip" type="button" id="chat-clip" aria-label="Attach a photo, screenshot or video" title="Attach"><svg viewBox="0 0 24 24"><path d="M21 11.5 12.6 20a5.2 5.2 0 0 1-7.4-7.4l8.5-8.5a3.5 3.5 0 0 1 4.9 4.9l-8.5 8.5a1.7 1.7 0 0 1-2.5-2.5l7.8-7.8"/></svg></button>
             <input type="file" id="chat-file" accept="image/*,video/*" multiple hidden>
@@ -223,7 +223,7 @@ export function createChat({ root, demo, endpoint, getToken, getContext, toast, 
             <button class="chat-send" type="submit" id="chat-send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
           </div>
         </form>
-        <p class="chat-foot muted">TechByDave AI can make mistakes, so double-check anything important.</p>
+        <p class="chat-foot muted">Dave AI can make mistakes, so double-check anything important.</p>
       </section>
     </div>`;
 
@@ -486,7 +486,7 @@ export function createChat({ root, demo, endpoint, getToken, getContext, toast, 
         paint();
       }
     } catch (err) {
-      if (err.name !== "AbortError") { reply.content += (reply.content ? "\n\n" : "") + `⚠️ ${err.message}`; toast?.("TechByDave AI couldn't answer"); }
+      if (err.name !== "AbortError") { reply.content += (reply.content ? "\n\n" : "") + `⚠️ ${err.message}`; toast?.("Dave AI couldn't answer"); }
     } finally {
       controller = null; setBusy(false);
       reply.live = false; reply.status = "";

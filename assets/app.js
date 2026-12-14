@@ -934,7 +934,7 @@ const SUBS = {
   mail: "Every inbox in one place. Read, reply and send.",
   post: "Write once, then post to every account at once or schedule it.",
 };
-const TITLES = { overview: null, search: "Google Search", calendar: "Content calendar", ideas: "Ideas board", deals: "Brand deals", webcreator: "WebCreator", notes: "Notes", learn: "Learn to code", ask: "TechByDave AI", post: "Post to socials", mail: "Mail" };
+const TITLES = { overview: null, search: "Google Search", calendar: "Content calendar", ideas: "Ideas board", deals: "Brand deals", webcreator: "WebCreator", notes: "Notes", learn: "Learn to code", ask: "Dave AI", post: "Post to socials", mail: "Mail" };
 function route() {
   const v = (location.hash || "#overview").slice(1);
   state.view = TITLES.hasOwnProperty(v) ? v : "overview";
@@ -975,7 +975,7 @@ function renderAll() {
 }
 
 // ---------------------------------------------------------------------------
-// TechByDave AI chat
+// Dave AI chat
 // ---------------------------------------------------------------------------
 let learnUi = null, learnDemo = null;
 async function renderLearn() {
