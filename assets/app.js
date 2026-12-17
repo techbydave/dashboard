@@ -5,7 +5,7 @@
 import { series, dailyFilled, growth, periodCompare, lastEntryDay, compact, signed, monthGrid, addDays, daysBetween, todayIn, sum, valueOn } from "./metrics.js";
 import { areaChart, sparkline, bars, gauge, tableHTML } from "./charts.js";
 import { loadContent } from "./content.js";
-import { demoRows, demoIdeas, demoContent, demoSearchTop, demoDeals } from "./demo.js";
+import { demoRows, demoIdeas, demoContent, demoSearchTop, demoDeals, demoLeads } from "./demo.js";
 import { DEAL_STAGES, DEAL_KINDS, CLOSED, dealAlert, dealTotals, nextStage, money } from "./deals.js";
 import { GOAL_KINDS, DEFAULT_GOALS, weekStart, goalProgress } from "./goals.js";
 import { createDraftEditor } from "./needsyou.js";
@@ -16,7 +16,8 @@ import { sessionAt, session } from "./learn-plan.js";
 import { logoTile } from "./logos.js";
 import { localChatDb, createChat } from "./chat.js";
 import { createPoster } from "./post.js";
-import { WC_SOURCE, WC_SITE, WC_LINKS, WC_NUMBERS, WC_STAGES, WC_OFFER, clientBoard, isClientWork } from "./webcreator.js";
+import { WC_SOURCE, WC_SITE, WC_LINKS, WC_NUMBERS, WC_STAGES, WC_OFFER, isClientWork, LEAD_STAGES, STAGE_NAME, PRIORITIES, PRIORITY_NAME, PROBLEMS, LOG_ACTIONS,
+  leadAlert, focus, pipeline, filterLeads, applyLog, nextLeadStage, logLine, plusDays } from "./webcreator.js";
 
 const TZ = "America/Toronto";
 const cfg = window.DASH_CONFIG || {};
@@ -93,6 +94,9 @@ class DemoStore {
   async deals() { const v = lsGet("tbd-demo-deals", null); if (v) return v; const s = demoDeals(this.today); lsSet("tbd-demo-deals", s); return s; }
   async saveDeal(d) { const all = await this.deals(); const i = all.findIndex((x) => x.id === d.id); if (i >= 0) all[i] = d; else all.push(d); lsSet("tbd-demo-deals", all); return d; }
   async deleteDeal(id) { lsSet("tbd-demo-deals", (await this.deals()).filter((x) => x.id !== id)); }
+  async leads() { const v = lsGet("tbd-demo-leads", null); if (v) return v; const s = demoLeads(this.today); lsSet("tbd-demo-leads", s); return s; }
+  async saveLead(l) { const all = await this.leads(); const i = all.findIndex((x) => x.id === l.id); const row = { ...l, updated_at: new Date().toISOString() }; if (i >= 0) all[i] = row; else all.push(row); lsSet("tbd-demo-leads", all); return row; }
+  async deleteLead(id) { lsSet("tbd-demo-leads", (await this.leads()).filter((x) => x.id !== id)); }
   async goals() { const v = lsGet("tbd-demo-goals", null); if (v) return v; const s = DEFAULT_GOALS.map((g) => ({ ...g, id: uid() })); lsSet("tbd-demo-goals", s); return s; }
   async saveGoals(list) { lsSet("tbd-demo-goals", list); return list; }
   async deleteGoal(id) { lsSet("tbd-demo-goals", (await this.goals()).filter((x) => x.id !== id)); }
@@ -142,6 +146,17 @@ class LiveStore {
   }
   async saveDeal(d) { const { data, error } = await this.db.from("deals").upsert({ ...d, updated_at: new Date().toISOString() }).select().single(); if (error) throw error; return data; }
   async deleteDeal(id) { const { error } = await this.db.from("deals").delete().eq("id", id); if (error) throw error; }
+  async leads() {
+    const out = [];
+    for (let i = 0; ; i += 1000) {
+      const { data, error } = await this.db.from("wc_leads").select("*").order("position").range(i, i + 999);
+      if (error) { if (missingTable(error)) { state.wcSetupNeeded = true; return []; } throw error; }
+      out.push(...data);
+      if (data.length < 1000) return out;
+    }
+  }
+  async saveLead(l) { const { data, error } = await this.db.from("wc_leads").upsert({ ...l, updated_at: new Date().toISOString() }).select().single(); if (error) throw error; return data; }
+  async deleteLead(id) { const { error } = await this.db.from("wc_leads").delete().eq("id", id); if (error) throw error; }
   async goals() {
     const { data, error } = await this.db.from("goals").select("*").order("position").order("created_at");
     if (error) { if (missingTable(error)) { state.setupNeeded = true; return []; } throw error; }
@@ -180,7 +195,8 @@ class LiveStore {
 
 let store = null;
 const state = { view: "overview", days: lsGet("tbd-range", 30), rows: [], ideas: [], content: [], contentNote: "", searchTop: [], cal: null, user: null,
-  deals: [], goals: [], ticks: [], showClosed: false, setupNeeded: false };
+  deals: [], goals: [], ticks: [], showClosed: false, setupNeeded: false,
+  leads: [], wcTab: lsGet("tbd-wc-tab", "active"), wcQ: "", wcPri: "", wcShow: 30, wcSetupNeeded: false };
 
 // ---------------------------------------------------------------------------
 // Small UI helpers
@@ -498,35 +514,190 @@ function renderBoard() {
 // ---------------------------------------------------------------------------
 // WebCreator: the freelance website business
 // ---------------------------------------------------------------------------
+const callHref = (phone) => `tel:${String(phone).replace(/[^\d+]/g, "")}`;
+const mapsHref = (l) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([l.name, l.address || l.area].filter(Boolean).join(", "))}`;
+const leadMeta = (l) => [l.business, l.area].filter(Boolean).map(esc).join(", ");
+const shortDay = (day) => fmt(day, { month: "short", day: "numeric" });
+// "today" / "tomorrow" in the middle of a sentence, but weekdays and dates keep their capitals.
+const relIn = (day, today) => { const r = relDay(day, today); return /^(Today|Tomorrow|Yesterday)$/.test(r) ? r.toLowerCase() : r; };
+
+// When a lead was last touched, or what's next, in a few words.
+function leadWhen(l, today) {
+  const a = leadAlert(l, today);
+  if (a) return `<span class="lead-when ${a.level}">${esc(a.text)}</span>`;
+  if (l.follow_up && !["live", "lost"].includes(l.stage)) return `<span class="lead-when">Follow up ${relIn(l.follow_up, today)}</span>`;
+  if (l.last_contact) return `<span class="lead-when muted">Last contact ${relIn(l.last_contact, today)}</span>`;
+  return `<span class="lead-when muted">${l.stage === "new" ? "Not contacted yet" : ""}</span>`;
+}
+
+// The "Log" menu: what happened when you reached out.
+const logMenu = (id, label = "Log") => `<details class="lead-log"><summary class="btn sm">${label}</summary>
+  <div class="lead-log-menu" role="menu">${LOG_ACTIONS.map(([k, t]) => `<button type="button" role="menuitem" data-log="${k}" data-lead-id="${esc(id)}">${esc(t)}</button>`).join("")}</div></details>`;
+
+function leadRow(l, today) {
+  const a = leadAlert(l, today), nx = nextLeadStage(l.stage);
+  const act = ["new", "contacted", "talking"].includes(l.stage) ? logMenu(l.id, l.stage === "new" ? "Log contact" : "Log")
+    : nx ? `<button class="btn sm ghost" type="button" data-lead-next="${esc(l.id)}">Mark ${esc(STAGE_NAME[nx].toLowerCase())}</button>` : "";
+  return `<div class="lead-row${a ? " " + a.level : ""}" role="listitem">
+    <button class="lead-open" type="button" data-lead="${esc(l.id)}">
+      <span class="pri pri-${esc(l.priority || "next")}" title="${esc(PRIORITY_NAME[l.priority] || "")}"></span>
+      <span class="lead-name"><b>${esc(l.name)}</b><span>${leadMeta(l)}${l.problem ? `<i class="lead-prob">${esc(l.problem)}</i>` : ""}</span></span>
+      <span class="stage st-${esc(l.stage)}">${esc(STAGE_NAME[l.stage] || l.stage)}</span>
+      ${leadWhen(l, today)}
+    </button>
+    <div class="lead-acts">${l.phone ? `<a class="btn sm ghost icon-only" href="${callHref(l.phone)}" aria-label="Call ${esc(l.name)}" title="${esc(l.phone)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 3.5h3l1.5 4.2-2 1.3a11 11 0 0 0 5.9 5.9l1.3-2 4.2 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg></a>` : ""}${act}</div>
+  </div>`;
+}
+
 function renderWebCreator() {
-  const today = todayIn(TZ), from = addDays(today, -29);
-  $("#wc-site").href = WC_SITE;
-  $("#wc-links").innerHTML = WC_LINKS.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)} ↗</a>`).join("");
-  $("#wc-stats").innerHTML = WC_NUMBERS.map((n, i) => {
-    const pts = series(state.rows, WC_SOURCE, n.metric);
-    const g = growth(state.rows, WC_SOURCE, n.metric, from, today);
-    const last = pts[pts.length - 1];
-    const value = g.now == null ? "–" : n.money ? money(g.now) : compact(g.now);
-    const delta = g.change == null || pts.length < 2 ? "" : deltaChip(g.change, { suffix: n.money ? " CAD" : "" });
-    const sub = last ? `${esc(n.hint)} · updated ${relDay(last.day, today).toLowerCase()}` : `${esc(n.hint)} · not entered yet`;
-    return `<article class="kpi" style="--i:${i}"><div class="kpi-top"><span class="kpi-label">${esc(n.label)}</span>${delta}</div>
-      <div class="kpi-num">${value}</div><div class="kpi-foot"><span class="muted small">${sub}</span>${pts.length > 1 ? spark(pts.slice(-30), { w: 104, h: 30 }) : ""}</div></article>`;
-  }).join("");
-  $("#wc-board").innerHTML = clientBoard(state.ideas).map(({ key, label, items }) => `<section class="col" data-stage="${key}">
-      <header><h2>${label}</h2><span class="count">${items.length}</span></header>
-      <div class="col-body">
-        ${items.map((i) => `<button class="card" draggable="true" data-drag="${esc(i.id)}" data-idea="${esc(i.id)}">
-          <span class="tag">${esc(i.platform)}</span>
-          <b>${esc(i.title)}</b>
-          ${i.notes ? `<span class="muted small clamp">${esc(i.notes)}</span>` : ""}
-          ${i.due ? `<span class="due${i.due < today && key !== "posted" ? " late" : ""}">${relDay(i.due, today)}</span>` : ""}
-        </button>`).join("")}
-        <button class="add-card" data-new-wc data-stage-new="${key}">+ Add</button>
-      </div>
-    </section>`).join("");
+  const today = todayIn(TZ);
+  const leads = state.leads, p = pipeline(leads), f = focus(leads, today, 5);
+  $("#wc-setup").hidden = !state.wcSetupNeeded;
+  if (state.view === "webcreator") {
+    const dueN = f.due.filter((x) => x.a.level !== "quiet").length;
+    $("#top-sub").innerHTML = leads.length
+      ? `${dueN ? `<b>${dueN} follow-up${dueN === 1 ? "" : "s"} due</b>, ` : ""}${p.count.new} to contact, ${p.count.contacted + p.count.talking} in conversation, ${p.clients} client${p.clients === 1 ? "" : "s"}.`
+      : "Your web design business: leads, clients and what's next.";
+  }
+  $("#wc-links").innerHTML = [["Open WebCreator site", WC_SITE], ...WC_LINKS.slice(1)].map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)} ↗</a>`).join("");
+
+  // Stage tabs
+  const tabs = [["active", "Active", p.active], ...LEAD_STAGES.map(([k, t]) => [k, t, p.count[k]]), ["all", "All", leads.length]];
+  $("#wc-tabs").innerHTML = tabs.map(([k, t, n]) => `<button type="button" class="wc-tab${k === "lost" || k === "all" ? " minor" : ""}" data-wc-tab="${k}" aria-pressed="${state.wcTab === k}">
+    <span>${esc(t)}</span><b>${n}</b></button>`).join("")
+    + `<span class="wc-money">${p.quoted ? `<span>${money(p.quoted)} quoted</span>` : ""}<span><b>${money(p.earned)}</b> earned</span></span>`;
+
+  // Today
+  const dueItems = f.due.slice(0, 6).map(({ l, a }) => `<li class="t-item ${a.level}">
+      <button type="button" class="t-open" data-lead="${esc(l.id)}"><b>${esc(l.name)}</b><span>${esc(a.text)}${l.last_contact ? `, last contact ${esc(relIn(l.last_contact, today))}` : ""}</span></button>
+      ${l.phone ? `<a class="btn sm ghost icon-only" href="${callHref(l.phone)}" aria-label="Call ${esc(l.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 3.5h3l1.5 4.2-2 1.3a11 11 0 0 0 5.9 5.9l1.3-2 4.2 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg></a>` : ""}
+      ${logMenu(l.id)}</li>`);
+  const nextItems = f.next.map((l) => `<li class="t-item">
+      <button type="button" class="t-open" data-lead="${esc(l.id)}"><b>${esc(l.name)}</b><span>${leadMeta(l)}</span></button>
+      ${l.phone ? `<a class="btn sm ghost icon-only" href="${callHref(l.phone)}" aria-label="Call ${esc(l.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 3.5h3l1.5 4.2-2 1.3a11 11 0 0 0 5.9 5.9l1.3-2 4.2 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg></a>` : ""}
+      ${logMenu(l.id, "Log")}</li>`);
+  const contactedToday = leads.filter((l) => l.last_contact === today).length;
+  $("#wc-today").innerHTML = `<header class="t-head"><h2>Today</h2><span class="muted small">${contactedToday ? `${contactedToday} reached today` : new Date().toLocaleDateString("en-CA", { timeZone: TZ, weekday: "long", month: "short", day: "numeric" })}</span></header>
+    ${dueItems.length ? `<h3 class="t-sub">Follow up</h3><ul class="t-list">${dueItems.join("")}</ul>` : ""}
+    ${nextItems.length ? `<h3 class="t-sub">Reach out next</h3><ul class="t-list t-next">${nextItems.join("")}</ul>` : ""}
+    ${!dueItems.length && !nextItems.length ? `<div class="empty-mini"><b>Nothing due.</b><span class="muted">Add a lead or set a follow-up date and it shows up here.</span></div>` : ""}`;
+
+  // Clients + to-dos
+  const clients = leads.filter((l) => l.stage === "building" || l.stage === "live").sort((a, b) => (a.stage === "building" ? 0 : 1) - (b.stage === "building" ? 0 : 1));
+  const todos = state.ideas.filter((i) => isClientWork(i) && i.status !== "posted").sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
+  $("#wc-clients").innerHTML = `<header class="t-head"><h2>Clients</h2><button class="linkish small" type="button" data-new-lead data-stage="building">+ Add client</button></header>
+    ${clients.length ? `<ul class="c-list">${clients.map((l) => `<li><button type="button" class="c-item" data-lead="${esc(l.id)}">
+      <span class="c-dot st-${esc(l.stage)}" aria-hidden="true"></span><span class="c-name"><b>${esc(l.name)}</b><span>${esc(STAGE_NAME[l.stage])}${l.follow_up && l.stage === "building" ? `, next ${esc(relIn(l.follow_up, today))}` : ""}</span></span>
+      <span class="c-val">${Number(l.value) > 0 ? `${money(l.value)}${l.paid ? `<i class="paid">Paid</i>` : `<i>Unpaid</i>`}` : `<i>No price yet</i>`}</span></button></li>`).join("")}</ul>`
+      : `<p class="muted small">Won clients show up here.</p>`}
+    <header class="t-head t-head-2"><h3 class="t-sub">To-dos</h3><button class="linkish small" type="button" data-new-wc data-stage-new="planned">+ Add</button></header>
+    ${todos.length ? `<ul class="c-list">${todos.map((i) => `<li><button type="button" class="c-item todo" data-idea="${esc(i.id)}"><span class="c-name"><b>${esc(i.title)}</b>${i.due ? `<span class="${i.due < today ? "late" : ""}">${esc(relDay(i.due, today))}</span>` : ""}</span></button></li>`).join("")}</ul>`
+      : `<p class="muted small">No open to-dos.</p>`}`;
+
+  // Numbers
+  $("#wc-numbers").innerHTML = `<header class="t-head"><h2>Numbers</h2><button class="linkish small" type="button" data-wc-numbers>Update</button></header>
+    <dl class="wc-nums">${WC_NUMBERS.map((n) => { const pts = series(state.rows, WC_SOURCE, n.metric), last = pts[pts.length - 1];
+      return `<div><dt>${esc(n.label)}</dt><dd>${last ? (n.money ? money(last.value) : compact(last.value)) : "–"}</dd></div>`; }).join("")}</dl>`;
   const list = (title, items) => `<div><h3>${title}</h3><ul>${items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
   $("#wc-offer").innerHTML = list("The package", WC_OFFER.package) + list("Add-ons", WC_OFFER.addons);
+
+  renderWcList();
 }
+
+function renderWcList() {
+  const today = todayIn(TZ);
+  const rows = filterLeads(state.leads, { stage: state.wcTab, q: state.wcQ, priority: state.wcPri }, today);
+  const name = state.wcTab === "active" ? "Active leads" : state.wcTab === "all" ? "All leads and clients" : STAGE_NAME[state.wcTab];
+  $("#wc-list-title").textContent = name;
+  $("#wc-list-sub").textContent = `${rows.length} ${rows.length === 1 ? "business" : "businesses"}${state.wcQ || state.wcPri ? " match" : ""}`;
+  const shown = rows.slice(0, state.wcShow);
+  $("#wc-list").innerHTML = shown.length ? shown.map((l) => leadRow(l, today)).join("")
+    : `<div class="empty-mini wc-empty"><b>${state.leads.length ? "No leads here." : "No leads yet."}</b><span class="muted">${state.wcQ ? "Try another search, or clear the filters." : "Add the businesses you want to pitch, one by one."}</span>
+       <button class="btn primary sm" type="button" data-new-lead>Add lead</button></div>`;
+  $("#wc-more").innerHTML = rows.length > shown.length ? `<button class="btn ghost sm" type="button" data-wc-more>Show ${Math.min(30, rows.length - shown.length)} more of ${rows.length - shown.length}</button>` : "";
+}
+
+$("#wc-q").addEventListener("input", (e) => { state.wcQ = e.target.value; state.wcShow = 30; renderWcList(); });
+$("#wc-pri").addEventListener("change", (e) => { state.wcPri = e.target.value; state.wcShow = 30; renderWcList(); });
+document.addEventListener("keydown", (e) => {
+  if (state.view !== "webcreator" || e.key !== "/" || /input|textarea|select/i.test(document.activeElement?.tagName || "") || document.querySelector("dialog[open]")) return;
+  e.preventDefault(); $("#wc-q").focus();
+});
+
+async function saveLead(l, note) {
+  const saved = await store.saveLead(l);
+  const i = state.leads.findIndex((x) => x.id === saved.id);
+  if (i >= 0) state.leads[i] = saved; else state.leads.push(saved);
+  renderAll(); if (note) toast(note);
+  return saved;
+}
+async function logLead(id, key) {
+  const l = state.leads.find((x) => x.id === id); if (!l) return;
+  const after = applyLog(l, todayIn(TZ), key);
+  const label = LOG_ACTIONS.find(([k]) => k === key)?.[1] || "Logged";
+  try { await saveLead(after, after.follow_up ? `${label}. Follow up ${relIn(after.follow_up, todayIn(TZ))}.` : `${l.name}: ${label.toLowerCase()}`); }
+  catch (ex) { toast(`Couldn't save: ${ex.message}`); }
+}
+async function advanceLead(id) {
+  const l = state.leads.find((x) => x.id === id); const nx = l && nextLeadStage(l.stage); if (!nx) return;
+  const today = todayIn(TZ);
+  try { await saveLead({ ...l, stage: nx, notes: logLine(l.notes, today, `Moved to ${STAGE_NAME[nx]}`) }, `${l.name}: ${STAGE_NAME[nx]}`); }
+  catch (ex) { toast(`Couldn't save: ${ex.message}`); }
+}
+
+// Lead editor
+let editingLead = null;
+const opt = (pairs, v) => pairs.map(([k, t]) => `<option value="${esc(k)}"${k === v ? " selected" : ""}>${esc(t)}</option>`).join("");
+$("#ld-stage").innerHTML = opt(LEAD_STAGES);
+$("#ld-priority").innerHTML = opt(PRIORITIES);
+$("#ld-problem").innerHTML = opt([["", "Not checked"], ...PROBLEMS.map((x) => [x, x])]);
+function openLead(l, preset = {}) {
+  editingLead = l || null;
+  const v = { name: "", business: "", area: "", phone: "", email: "", website: "", address: "", stage: "new", priority: "next", problem: "", value: "", paid: false, follow_up: "", notes: "", ...(l || {}), ...preset };
+  $("#lead-title").textContent = l ? l.name : v.stage === "building" ? "New client" : "New lead";
+  for (const k of ["name", "business", "area", "phone", "email", "website", "address", "stage", "priority", "problem", "value", "follow_up", "notes"]) $(`#ld-${k}`).value = v[k] ?? "";
+  $("#ld-paid").checked = !!v.paid; $("#ld-log").value = "";
+  const today = todayIn(TZ);
+  $("#lead-quick").innerHTML = l ? `<div class="lq-links">${l.phone ? `<a class="btn sm" href="${callHref(l.phone)}">Call ${esc(l.phone)}</a>` : ""}${l.email ? `<a class="btn sm ghost" href="mailto:${esc(l.email)}">Email</a>` : ""}
+      ${l.website ? `<a class="btn sm ghost" href="${esc(l.website)}" target="_blank" rel="noopener">Their site ↗</a>` : ""}<a class="btn sm ghost" href="${mapsHref(l)}" target="_blank" rel="noopener">Map ↗</a></div>
+      ${["live", "lost"].includes(l.stage) ? "" : `<div class="lq-log"><span class="muted small">What happened?</span>${LOG_ACTIONS.map(([k, t]) => `<button type="button" class="chip-btn" data-log="${k}" data-lead-id="${esc(l.id)}" data-close-after>${esc(t)}</button>`).join("")}</div>`}
+      ${l.last_contact ? `<p class="muted small">Last contact ${esc(relIn(l.last_contact, today))}${relIn(l.last_contact, today) !== shortDay(l.last_contact) ? ` (${esc(shortDay(l.last_contact))})` : ""}.</p>` : ""}` : "";
+  $("#lead-why").textContent = l?.why ? `Why this one: ${l.why}${l.reviews ? `, rated ${l.rating}` : ""}.` : "";
+  $("#lead-delete").hidden = !l; $("#lead-delete").textContent = "Delete"; delete $("#lead-delete").dataset.armed;
+  $("#lead-msg").textContent = "";
+  $("#lead-dialog").showModal();
+  if (!l) $("#ld-name").focus();
+}
+$("#lead-dialog").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-fu]"); if (!b) return;
+  $("#ld-follow_up").value = b.dataset.fu === "" ? "" : plusDays(todayIn(TZ), Number(b.dataset.fu));
+});
+$("#lead-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = $("#ld-name").value.trim();
+  if (!name) { $("#lead-msg").textContent = "Add the business name."; return $("#ld-name").focus(); }
+  const email = $("#ld-email").value.trim();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $("#lead-msg").textContent = "That email doesn't look right."; return $("#ld-email").focus(); }
+  let website = $("#ld-website").value.trim();
+  if (website && !/^https?:\/\//i.test(website)) website = "https://" + website;
+  const val = $("#ld-value").value.trim(), today = todayIn(TZ);
+  const stage = $("#ld-stage").value, log = $("#ld-log").value.trim();
+  let notes = $("#ld-notes").value.trim() || null;
+  if (editingLead && stage !== editingLead.stage) notes = logLine(notes, today, `Moved to ${STAGE_NAME[stage]}`);
+  if (log) notes = logLine(notes, today, log);
+  const pick = (id) => $(id).value.trim() || null;
+  const l = { ...(editingLead || { id: uid(), position: 1000 + state.leads.length }), name, business: pick("#ld-business"), area: pick("#ld-area"),
+    phone: pick("#ld-phone"), email: email || null, website: website || null, address: pick("#ld-address"), stage, priority: $("#ld-priority").value,
+    problem: $("#ld-problem").value || null, value: val === "" ? null : Math.max(0, Math.round(Number(val) || 0)), paid: $("#ld-paid").checked,
+    follow_up: $("#ld-follow_up").value || null, notes, last_contact: log ? today : editingLead?.last_contact || null };
+  try { await saveLead(l, editingLead ? "Saved" : `${name} added`); $("#lead-dialog").close(); } catch (ex) { $("#lead-msg").textContent = ex.message; }
+});
+$("#lead-delete").addEventListener("click", async (e) => {
+  const b = e.currentTarget;
+  if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Tap again to delete"; return; }
+  try { await store.deleteLead(editingLead.id); state.leads = state.leads.filter((x) => x.id !== editingLead.id); $("#lead-dialog").close(); renderAll(); toast("Deleted"); }
+  catch (ex) { $("#lead-msg").textContent = ex.message; }
+});
 
 function openWcNumbers() {
   $("#wc-fields").innerHTML = WC_NUMBERS.map((n) => {
@@ -583,8 +754,11 @@ function renderNeedsYou(today) {
   const li = sessionAt(today), lesson = li === null ? null : session(li);
   const learn = lesson && !(state.learnDone || []).includes(today)
     ? [`<a class="ny-item" href="#learn"><span class="ny-ic learn" aria-hidden="true">{ }</span><span class="ny-text"><b>Learn: ${esc(lesson.phase.name)} · ${esc(lesson.title)}</b><span>${esc(lesson.task)}</span></span></a>`] : [];
+  const leadsDue = state.leads.map((l) => ({ l, a: leadAlert(l, today) })).filter((x) => x.a && x.a.level !== "quiet");
   const items = [
     ...learn,
+    ...leadsDue.map(({ l, a }) => `<button class="ny-item ${a.level === "late" ? "late" : "soon"}" data-lead="${esc(l.id)}"><span class="ny-ic lead" aria-hidden="true">W</span>
+      <span class="ny-text"><b>${esc(l.name)}</b><span>WebCreator: ${esc(a.text.toLowerCase())}</span></span></button>`),
     ...deals.map(({ d, a }) => `<button class="ny-item ${a.level}" data-deal="${esc(d.id)}"><span class="ny-ic deal" aria-hidden="true">$</span>
       <span class="ny-text"><b>${esc(d.brand)}${d.product ? ` · ${esc(d.product)}` : ""}</b><span>${esc(a.text)}</span></span></button>`),
     ...drafts.map((d) => `<button class="ny-item ${draftTodo(d) ? "" : "ready"}" data-draft="${esc(d.id)}"><span class="ny-ic draft" aria-hidden="true">${draftTodo(d) ? "✎" : "✓"}</span>
@@ -596,7 +770,7 @@ function renderNeedsYou(today) {
       + (open ? "" : `<button class="linkish small ny-more" type="button" data-needs-all>Show ${items.length - SHOW} more</button>`)
     : `<div class="empty-mini"><b>Nothing needs you.</b><span class="muted">Drafts and brand follow-ups will show up here.</span></div>`;
   if (state.view === "overview") {
-    const n = items.length, late = deals.filter((x) => x.a.level === "late").length;
+    const n = items.length, late = deals.filter((x) => x.a.level === "late").length + leadsDue.filter((x) => x.a.level === "late").length;
     $("#top-sub").innerHTML = n ? `<b>${n} ${n === 1 ? "thing is" : "things are"} waiting on you</b>${late ? `, ${late} overdue` : ""}.` : "You're all caught up.";
   }
 }
@@ -853,8 +1027,22 @@ document.addEventListener("click", async (e) => {
   const t = e.target;
   if (t.closest("[data-open=checkin]")) return openCheckin();
   if (t.closest("[data-wc-numbers]")) return openWcNumbers();
+  // WebCreator leads
+  if (!t.closest(".lead-log")) document.querySelectorAll(".lead-log[open]").forEach((d) => { d.open = false; });
+  if (!t.closest(".wc-menu")) document.querySelectorAll(".wc-menu[open]").forEach((d) => { d.open = false; });
+  const lg = t.closest("[data-log]");
+  if (lg) { lg.closest(".lead-log")?.removeAttribute("open"); if (lg.hasAttribute("data-close-after")) $("#lead-dialog").close(); return logLead(lg.dataset.leadId, lg.dataset.log); }
+  const lnx = t.closest("[data-lead-next]");
+  if (lnx) return advanceLead(lnx.dataset.leadNext);
+  const ld = t.closest("[data-lead]");
+  if (ld) { const l = state.leads.find((x) => x.id === ld.dataset.lead); if (l) return openLead(l); }
+  const nl = t.closest("[data-new-lead]");
+  if (nl) return openLead(null, nl.dataset.stage ? { stage: nl.dataset.stage, priority: "start" } : {});
+  const wt = t.closest("[data-wc-tab]");
+  if (wt) { state.wcTab = wt.dataset.wcTab; state.wcShow = 30; lsSet("tbd-wc-tab", state.wcTab); return renderWebCreator(); }
+  if (t.closest("[data-wc-more]")) { state.wcShow += 30; return renderWcList(); }
   const nw = t.closest("[data-new-wc]");
-  if (nw) return openIdea(null, { platform: "WebCreator", status: nw.dataset.stageNew || "idea" });
+  if (nw) return openIdea(null, { platform: "Client", status: nw.dataset.stageNew || "planned" });
   const ni = t.closest("[data-new-idea]");
   if (ni) return openIdea(null, ni.dataset.stageNew ? { status: ni.dataset.stageNew } : {});
   const ck = t.closest("[data-check]");
@@ -927,7 +1115,7 @@ const SUBS = {
   calendar: "Everything you've posted, drafted and planned. Drag an idea onto a day to schedule it.",
   ideas: "From a thought to a posted video. Drag a card to the next column as it moves along.",
   deals: "Every brand, from the first email to getting paid.",
-  webcreator: "Your web design business: clients, leads and the offer.",
+  webcreator: "Your web design business: leads, clients and what's next.",
   notes: "Plans, scripts and DMs. Saves as you type.",
   learn: "Your 8-month plan, one small lesson at a time.",
   ask: "Ask anything about your numbers, ideas and drafts.",
@@ -1003,7 +1191,13 @@ function chatContext() {
     if (g.now != null) lines.push(`- ${p.name}: ${g.now} ${p.unit}${g.change != null ? ` (${g.change >= 0 ? "+" : ""}${g.change} in 30 days)` : ""}${p.manual ? ", entered by hand" : ""}`);
   }
   const wc = WC_NUMBERS.map((n) => { const p = series(state.rows, WC_SOURCE, n.metric).pop(); return p ? `${n.label.toLowerCase()} ${p.value}` : null; }).filter(Boolean);
-  const wcOpen = state.ideas.filter((i) => isClientWork(i) && i.status !== "posted").map((i) => `${i.title} [${WC_STAGES.find((s) => s[0] === i.status)?.[1] || i.status}]`);
+  const wp = pipeline(state.leads), wf = focus(state.leads, today, 3);
+  const wcOpen = [
+    ...state.leads.filter((l) => ["building", "live"].includes(l.stage)).map((l) => `client ${l.name} [${STAGE_NAME[l.stage]}${Number(l.value) > 0 ? `, ${l.value} CAD${l.paid ? " paid" : " unpaid"}` : ""}]`),
+    state.leads.length ? `leads: ${wp.count.new} to contact, ${wp.count.contacted} reached out, ${wp.count.talking} talking, ${wp.count.lost} not interested` : "",
+    wf.due.length ? `follow-ups due: ${wf.due.map((x) => `${x.l.name} (${x.a.text})`).join(", ")}` : "",
+    ...state.ideas.filter((i) => isClientWork(i) && i.status !== "posted").map((i) => `to-do ${i.title}`),
+  ].filter(Boolean);
   if (wc.length || wcOpen.length) lines.push(`- WebCreator (freelance websites, webcreator.techbydave.com): ${[wc.join(", "), wcOpen.length ? `open client work: ${wcOpen.join("; ")}` : ""].filter(Boolean).join("; ")}`);
   const visits = sum(series(state.rows, "website", "visits", from, today));
   if (visits) lines.push(`- Website: ${visits} visits in the last 30 days`);
@@ -1184,8 +1378,9 @@ async function enter() {
   if (!(await store.isAdmin())) { await store.signOut(); return showLogin("This account doesn't have access to the dashboard."); }
   $("#boot").hidden = false; $("#boot").textContent = "Loading your numbers…";
   const from = addDays(todayIn(TZ), -200);
-  const [rows, ideas, searchTop, deals, goals, ticks, learnDone] = await Promise.all([store.metrics(from), store.ideas(), store.searchTop(),
-    store.deals(), store.goals(), store.ticks(weekStart(todayIn(TZ))), store.learnTicks().catch(() => [])]);
+  const [rows, ideas, searchTop, deals, goals, ticks, learnDone, leads] = await Promise.all([store.metrics(from), store.ideas(), store.searchTop(),
+    store.deals(), store.goals(), store.ticks(weekStart(todayIn(TZ))), store.learnTicks().catch(() => []), store.leads().catch((e) => { console.warn("leads:", e.message); return []; })]);
+  state.leads = leads;
   state.learnDone = learnDone;
   state.rows = rows; state.ideas = ideas; state.searchTop = searchTop; state.deals = deals; state.goals = goals; state.ticks = ticks;
   $("#who-email").textContent = state.user.email || "";

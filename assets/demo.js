@@ -103,3 +103,24 @@ export function demoDeals(today) {
     { id: "dl5", brand: "Sample brand", contact: "Partnerships", product: "Charger roundup", kind: "sponsor", stage: "paid", value: 400, updated_at: today },
   ];
 }
+
+export function demoLeads(today) {
+  const at = (n) => new Date(Date.parse(today) + n * 86400000).toISOString().slice(0, 10);
+  const L = (o, i) => ({ id: `wl${i}`, stage: "new", priority: "next", position: i, created_at: today, ...o });
+  return [
+    { name: "Afro Continental", business: "African restaurant", area: "Toronto", website: "https://afrocontinental.online", stage: "live", priority: "start", value: 1200, paid: true, notes: "Website + staff dashboard. WebCreator banner on the site." },
+    { name: "RON Family Agape Counselling", business: "Counselling", area: "Toronto", stage: "building", priority: "start", value: 900, follow_up: at(2), notes: "Website redesign + client dashboard." },
+    { name: "Chris Jerk", business: "Jamaican/Caribbean", area: "Scarborough", phone: "+1 416-297-5375", stage: "contacted", priority: "start", last_contact: at(-4), follow_up: at(-1), notes: "Called, no answer" },
+    { name: "Selam Restaurant & Lounge", business: "Ethiopian", area: "Toronto", phone: "+1 416-915-7225", stage: "talking", priority: "start", last_contact: at(-2), follow_up: today, value: 1100, problem: "PDF or photo menu" },
+    { name: "Lalibela Cuisine", business: "Ethiopian", area: "Danforth", phone: "+1 416-645-0486", priority: "start", why: "Very busy (2,149 reviews); African food, like your restaurant work" },
+    { name: "Rendez-Vous Ethiopian and Eritrean", business: "Ethiopian", area: "Danforth", phone: "+1 416-469-2513", priority: "start" },
+    { name: "Wazema Ethiopian Restaurant", business: "Ethiopian", area: "Danforth", phone: "+1 416-466-5713", priority: "start" },
+    { name: "Xawaash", business: "Somali", area: "Etobicoke", phone: "+1 416-747-7222", priority: "start" },
+    { name: "Simba Grill Restaurant", business: "Kenyan/East African", area: "Danforth", phone: "+1 416-429-6057", priority: "start" },
+    { name: "Hamdi Restaurant", business: "Somali", area: "Etobicoke", phone: "+1 416-745-7888", stage: "contacted", priority: "start", last_contact: at(-6), notes: "Sent the free audit" },
+    { name: "Danforth Roti Shop", business: "Trinidadian", area: "Danforth", phone: "+1 416-690-1308" },
+    { name: "Jamaica House", business: "Jamaican/Caribbean", area: "North York", phone: "+1 416-744-2913" },
+    { name: "Ariam Cafe", business: "Eritrean", area: "Danforth", phone: "+1 647-739-2814", priority: "later" },
+    { name: "Topaz Kitchen", business: "Jamaican/Caribbean", area: "North York", stage: "lost", priority: "later" },
+  ].map(L);
+}

@@ -134,6 +134,8 @@ Cost: the first 2 connected accounts are free, then $6/month each. X also bills 
 
 ## Deals and goals
 
+**WebCreator** (its own page) is where you run the web design business. **Today** lists follow-ups that are due and the next businesses to reach out to. Every lead moves To contact → Reached out → Talking → Building → Live (or Not interested). After a call or visit, tap **Log** and pick what happened ("Called, no answer", "Spoke to them", "Sent the free audit"…): it writes a dated line in the notes, moves the lead along and sets the next follow-up for you. Search with `/`, filter by stage or priority, and track prices and what's been paid. Follow-ups due also show in **Needs you** on the Overview.
+
 **Brand deals** (its own page) tracks every brand from first email to getting paid: Talking → Agreed → Product on the way → Making content → Posted → Paid. Cards flag deals that are overdue, due within 3 days, posted but unpaid, or quiet for 7 days ("Contacted today" resets the nudge).
 
 **This week** (Overview) shows weekly goals that reset every Monday. Posts, hands-on reviews (posts with `type: review`), new newsletter subscribers and website visits count themselves; anything else gets a +1 button. Tap **Edit goals** to change them.

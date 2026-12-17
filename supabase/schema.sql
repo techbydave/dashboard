@@ -237,3 +237,37 @@ create index if not exists ai_messages_chat on public.ai_messages (chat_id, crea
 alter table public.ai_messages enable row level security;
 drop policy if exists "admin ai messages" on public.ai_messages;
 create policy "admin ai messages" on public.ai_messages for all using (public.is_admin()) with check (public.is_admin());
+
+-- ---------------------------------------------------------------------------
+-- WebCreator leads: every business you pitch, from first call to a live, paid site
+-- ---------------------------------------------------------------------------
+create table if not exists public.wc_leads (
+  id           uuid primary key default gen_random_uuid(),
+  name         text not null check (char_length(name) between 1 and 160),
+  business     text check (char_length(business) <= 80),
+  area         text check (char_length(area) <= 80),
+  phone        text check (char_length(phone) <= 40),
+  email        text check (char_length(email) <= 160),
+  website      text check (char_length(website) <= 300),
+  address      text check (char_length(address) <= 300),
+  stage        text not null default 'new' check (stage in ('new','contacted','talking','building','live','lost')),
+  priority     text not null default 'next' check (priority in ('start','next','later')),
+  problem      text check (char_length(problem) <= 60),
+  value        numeric check (value >= 0),
+  paid         boolean not null default false,
+  follow_up    date,
+  last_contact date,
+  notes        text check (char_length(notes) <= 8000),
+  why          text check (char_length(why) <= 300),
+  reviews      integer,
+  rating       numeric,
+  position     integer,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+create index if not exists wc_leads_stage on public.wc_leads (stage, follow_up);
+alter table public.wc_leads enable row level security;
+drop policy if exists "admin wc_leads" on public.wc_leads;
+create policy "admin wc_leads" on public.wc_leads for all using (public.is_admin()) with check (public.is_admin());
+grant select, insert, update, delete on public.wc_leads to authenticated;
+grant all on public.wc_leads to service_role;

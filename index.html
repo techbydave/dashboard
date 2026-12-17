@@ -12,7 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <!-- Pick the theme before the first paint: your saved choice, otherwise your device setting. -->
   <script>try{var L=(JSON.parse(localStorage.getItem('tbd-prefs')||'{}').look)||'flux';if(L==='flux'){document.documentElement.setAttribute('data-look','flux');document.documentElement.setAttribute('data-theme','light');document.querySelector('meta[name=theme-color]').content='#ededf0';throw 0}var t=localStorage.getItem('tbd-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t);document.querySelector('meta[name=theme-color]').content=t==='light'?'#f2f4fa':'#070a14'}catch(e){}</script>
-  <link rel="stylesheet" href="assets/styles.css">
+  <link rel="stylesheet" href="assets/styles.css?v=20261217b">
   <script>try{var P=JSON.parse(localStorage.getItem('tbd-prefs')||'{}');if(P.accent)document.documentElement.dataset.accent=P.accent;if(P.density)document.documentElement.dataset.density=P.density}catch(e){}</script>
   <script src="config.js"></script>
 </head>
@@ -229,30 +229,32 @@
         <div class="deal-board" id="deal-board"></div>
       </section>
 
-      <!-- WebCreator -->
+      <!-- WebCreator: leads and clients -->
       <section class="view" id="view-webcreator" hidden>
-        <article class="panel wc-hero">
-          <div>
-            <p class="eyebrow">Your web design business</p>
-            <h2>WebCreator</h2>
-            <p class="muted">Websites, dashboards and launch kits for small businesses. Track your clients, your numbers and what you sell.</p>
-          </div>
-          <div class="wc-hero-actions">
-            <a class="btn primary" id="wc-site" target="_blank" rel="noopener">Open site ↗</a>
-            <button class="btn ghost" type="button" data-wc-numbers>Update numbers</button>
-          </div>
-          <nav class="wc-links" id="wc-links" aria-label="WebCreator links"></nav>
-        </article>
-        <div class="kpis" id="wc-stats"></div>
-        <div class="board-bar">
-          <div><h2 class="wc-sub">Client work</h2><p class="muted">Leads to delivered sites. Drag cards between columns, tap one to edit it.</p></div>
-          <button class="btn primary" type="button" data-new-wc data-stage-new="idea"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New client</button>
+        <div class="banner" id="wc-setup" hidden><div><b>One quick database update needed.</b> <span>Run the "WebCreator leads" part of supabase/schema.sql in Supabase's SQL editor.</span></div></div>
+        <div class="wc-bar">
+          <label class="wc-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+            <span class="sr-only">Search leads</span><input id="wc-q" type="search" placeholder="Search name, area, food, phone, notes" autocomplete="off"></label>
+          <select id="wc-pri" aria-label="Priority"><option value="">Any priority</option><option value="start">Start here</option><option value="next">Next</option><option value="later">Later</option></select>
+          <span class="spacer"></span>
+          <details class="wc-menu"><summary class="btn ghost">Links</summary><nav id="wc-links" aria-label="WebCreator links"></nav></details>
+          <button class="btn ghost wc-num-btn" type="button" data-wc-numbers>Numbers</button>
+          <button class="btn primary" type="button" data-new-lead><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add lead</button>
         </div>
-        <div class="board" id="wc-board"></div>
-        <article class="panel wc-offer">
-          <header class="panel-head"><h2>What you sell</h2></header>
-          <div class="wc-offer-grid" id="wc-offer"></div>
-        </article>
+        <nav class="wc-tabs" id="wc-tabs" aria-label="Stages"></nav>
+        <div class="wc-grid">
+          <aside class="wc-side">
+            <article class="panel wc-today" id="wc-today" aria-label="Today"></article>
+            <article class="panel wc-clients" id="wc-clients" aria-label="Clients"></article>
+            <article class="panel wc-mini" id="wc-numbers" aria-label="Your numbers"></article>
+            <details class="panel wc-offer"><summary>What you sell</summary><div class="wc-offer-grid" id="wc-offer"></div></details>
+          </aside>
+          <article class="panel wc-main">
+            <header class="wc-main-head"><h2 id="wc-list-title">Active leads</h2><span class="muted small" id="wc-list-sub"></span></header>
+            <div class="wc-list" id="wc-list" role="list"></div>
+            <div class="wc-more" id="wc-more"></div>
+          </article>
+        </div>
       </section>
 
       <section class="view" id="view-learn" hidden>
@@ -383,6 +385,46 @@
     </form>
   </dialog>
 
+  <!-- WebCreator lead / client -->
+  <dialog class="sheet" id="lead-dialog" aria-labelledby="lead-title">
+    <form id="lead-form" novalidate>
+      <div class="sheet-head"><h2 id="lead-title">New lead</h2><button class="icon-btn" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div class="lead-quick" id="lead-quick"></div>
+      <label for="ld-name">Business name</label>
+      <input id="ld-name" maxlength="160" required placeholder="e.g. Lalibela Cuisine">
+      <div class="row-fields two">
+        <div><label for="ld-business">Type <span class="muted">(optional)</span></label><input id="ld-business" maxlength="80" placeholder="Ethiopian restaurant"></div>
+        <div><label for="ld-area">Area <span class="muted">(optional)</span></label><input id="ld-area" maxlength="80" placeholder="Danforth"></div>
+      </div>
+      <div class="row-fields">
+        <div><label for="ld-stage">Stage</label><select id="ld-stage"></select></div>
+        <div><label for="ld-priority">Priority</label><select id="ld-priority"></select></div>
+        <div><label for="ld-problem">Their website</label><select id="ld-problem"></select></div>
+      </div>
+      <label for="ld-follow_up">Follow up on</label>
+      <div class="with-btn lead-dates"><input id="ld-follow_up" type="date">
+        <button class="btn ghost sm" type="button" data-fu="1">Tomorrow</button><button class="btn ghost sm" type="button" data-fu="3">3 days</button><button class="btn ghost sm" type="button" data-fu="7">1 week</button><button class="btn ghost sm" type="button" data-fu="">Clear</button></div>
+      <label for="ld-log">Add to the log <span class="muted">(optional)</span></label>
+      <input id="ld-log" maxlength="300" placeholder="e.g. Spoke to the owner, wants a quote by Friday">
+      <label for="ld-notes">Notes and history</label>
+      <textarea id="ld-notes" rows="4" maxlength="8000" placeholder="Who you spoke to, what they need, what you quoted"></textarea>
+      <div class="row-fields two">
+        <div><label for="ld-phone">Phone</label><input id="ld-phone" type="tel" maxlength="40"></div>
+        <div><label for="ld-email">Email</label><input id="ld-email" type="email" maxlength="160"></div>
+      </div>
+      <div class="row-fields two">
+        <div><label for="ld-website">Their website</label><input id="ld-website" type="url" maxlength="300" placeholder="https://"></div>
+        <div><label for="ld-value">Price (CAD)</label><input id="ld-value" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></div>
+      </div>
+      <label class="check-line"><input id="ld-paid" type="checkbox"> Paid</label>
+      <label for="ld-address">Address <span class="muted">(optional)</span></label>
+      <input id="ld-address" maxlength="300">
+      <p class="muted small" id="lead-why"></p>
+      <p class="form-msg" id="lead-msg" role="alert"></p>
+      <div class="sheet-actions"><button class="btn danger ghost" type="button" id="lead-delete" hidden>Delete</button><span class="spacer"></span><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn primary" type="submit">Save</button></div>
+    </form>
+  </dialog>
+
   <!-- WebCreator numbers -->
   <dialog class="sheet" id="wc-dialog" aria-labelledby="wc-title">
     <form id="wc-form" novalidate>
@@ -409,7 +451,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <canvas id="sky" aria-hidden="true"></canvas>
-  <script type="module" src="assets/app.js?v=20261217"></script>
+  <script type="module" src="assets/app.js?v=20261217b"></script>
   <script type="module" src="assets/power.js"></script>
   <script defer src="assets/holidays.js"></script>
 </body>
