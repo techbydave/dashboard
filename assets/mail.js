@@ -108,7 +108,9 @@ export function createMail({ root, demo, endpoint, getToken, toast, onUnread }) 
     </dialog>`;
   const $ = (s) => root.querySelector(s);
 
-  async function call(action, payload = {}) {
+  // Reads that hit Resend's rate limit (429) are tried again after a short wait.
+  const READS = new Set(["inboxes", "threads", "thread"]);
+  async function call(action, payload = {}, tries = 2) {
     if (demo) return demoCall(action, payload);
     const token = await getToken();
     const r = await fetch(endpoint, {
@@ -117,9 +119,16 @@ export function createMail({ root, demo, endpoint, getToken, toast, onUnread }) 
       body: JSON.stringify({ action, ...payload }),
     });
     const data = await r.json().catch(() => ({}));
+    if (r.status === 429 && tries > 0 && READS.has(action)) {
+      await new Promise((res) => setTimeout(res, 1500 * (3 - tries)));
+      return call(action, payload, tries - 1);
+    }
     if (!r.ok) { const e = new Error(data.error || `Mail error ${r.status}`); e.setup = !!data.setup; throw e; }
     return data;
   }
+
+  // Threads already opened, so going back to one costs no calls. Cleared on refresh and after a reply.
+  const threadCache = new Map();
   async function demoCall(action, p) {
     await new Promise((res) => setTimeout(res, 120));
     if (action === "inboxes") return { inboxes: DEMO.inboxes };
@@ -216,7 +225,9 @@ export function createMail({ root, demo, endpoint, getToken, toast, onUnread }) 
     drawList(); drawRead();
     if (matchMedia("(max-width: 860px)").matches) $("#mail-read").scrollIntoView({ block: "start" });
     try {
-      const r = await call("thread", { inbox, thread: threadId });
+      const ck = inbox + "/" + threadId + "/" + (t.email_count ?? "");
+      let r = threadCache.get(ck);
+      if (!r) { r = await call("thread", { inbox, thread: threadId }); threadCache.set(ck, r); }
       if (st.current?.id !== threadId) return;
       st.current = { ...st.current, ...r.thread, _inbox: inbox, emails: r.emails };
       drawRead();
@@ -314,6 +325,7 @@ export function createMail({ root, demo, endpoint, getToken, toast, onUnread }) 
         await call("reply", { inbox: c._inbox, thread: c.id, email: target.id, text, reply_all: replyMode === "all", idem: `reply/${target.id}/${hash(text)}` });
       }
       toast?.(replyMode === "forward" ? "Forwarded" : "Reply sent");
+      threadCache.clear();
       await openThread(c._inbox, c.id);
     } catch (err) { toast?.(err.message); btn.disabled = false; btn.textContent = "Send"; }
   }
@@ -395,6 +407,7 @@ export function createMail({ root, demo, endpoint, getToken, toast, onUnread }) 
   let qT; $("#mail-q").addEventListener("input", () => { clearTimeout(qT); qT = setTimeout(() => { st.query = $("#mail-q").value.trim(); st.current = null; drawRead(); loadThreads(); }, 350); });
 
   async function refresh() {
+    threadCache.clear();
     try { await loadInboxes(); await loadThreads(); }
     catch (err) { st.error = err.message; st.setup = err.setup; drawInboxes(); drawList(); }
   }

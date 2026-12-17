@@ -25,6 +25,7 @@ function cors(req: Request) {
 const json = (body: unknown, status: number, headers: Record<string, string>) =>
   new Response(JSON.stringify(body), { status, headers: { ...headers, "Content-Type": "application/json" } });
 
+const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
 class Bad extends Error { constructor(msg: string, public status = 400) { super(msg); } }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -71,17 +72,38 @@ Deno.serve(async (req) => {
   const key = Deno.env.get("RESEND_API_KEY");
   if (!key) return json({ error: "Mail isn't connected yet: add a RESEND_API_KEY secret (a full access key) to this Supabase project.", setup: true }, 503, h);
 
+  // Resend allows 10 requests a second for the whole account, shared with everything else that uses
+  // this key. So calls from one request start at least 150ms apart, and a "too many requests" answer
+  // is retried after the wait Resend asks for, up to 3 times.
+  let nextSlot = 0;
+  async function paced() {
+    const now = Date.now(), at = Math.max(now, nextSlot);
+    nextSlot = at + 150;
+    if (at > now) await sleep(at - now);
+  }
+
   // Calls Resend and turns its errors into a readable message.
   async function resend(method: string, path: string, payload?: unknown, idemKey?: string) {
     const headers: Record<string, string> = { Authorization: `Bearer ${key}` };
     if (payload !== undefined) headers["Content-Type"] = "application/json";
     if (idemKey) headers["Idempotency-Key"] = idemKey;
-    const r = await fetch(API + path, { method, headers, body: payload === undefined ? undefined : JSON.stringify(payload) });
+    let r: Response;
+    for (let attempt = 0; ; attempt++) {
+      await paced();
+      r = await fetch(API + path, { method, headers, body: payload === undefined ? undefined : JSON.stringify(payload) });
+      // Reads, read/folder changes, and sends that carry an idempotency key are safe to send again.
+      const retryable = method === "GET" || method === "PATCH" || !!idemKey;
+      if (r.status !== 429 || attempt >= 3 || !retryable) break;
+      const wait = Number(r.headers.get("retry-after")) || Number(r.headers.get("ratelimit-reset")) || 1;
+      await r.body?.cancel();
+      await sleep(Math.min(Math.max(wait, 0.5), 5) * 1000 + attempt * 250);
+    }
     const text = await r.text();
     let data: any = null; try { data = text ? JSON.parse(text) : null; } catch { data = { message: text }; }
     if (!r.ok) {
       const msg = data?.message || data?.error || `Resend error ${r.status}`;
       if (r.status === 401) throw new Bad("Resend refused the API key. It needs to be a full access key.", 502);
+      if (r.status === 429) throw new Bad("Mail is busy right now. Try again in a few seconds.", 429);
       throw new Bad(msg, r.status === 404 ? 404 : r.status === 429 ? 429 : 502);
     }
     return data;
@@ -110,13 +132,12 @@ Deno.serve(async (req) => {
       }
       case "thread": {
         const base = `/inboxes/${ib(p.inbox)}/threads/${id(p.thread, "thread")}`;
-        const [thread, list] = await Promise.all([resend("GET", base), resend("GET", `${base}/emails?limit=100`)]);
+        const thread = await resend("GET", base);
+        const list = await resend("GET", `${base}/emails?limit=100`);
         const ids: string[] = (list?.data ?? []).map((e: any) => e.id).slice(-MAX_THREAD_EMAILS);
-        // Full emails (with bodies), a few at a time, oldest first.
+        // Full emails (with bodies), oldest first, one after another so we stay under Resend's limit.
         const emails: any[] = [];
-        for (let i = 0; i < ids.length; i += 4) {
-          emails.push(...await Promise.all(ids.slice(i, i + 4).map((e) => resend("GET", `${base}/emails/${encodeURIComponent(e)}`))));
-        }
+        for (const e of ids) emails.push(await resend("GET", `${base}/emails/${encodeURIComponent(e)}`));
         return json({ thread, emails }, 200, h);
       }
       case "update": {

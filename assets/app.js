@@ -10,7 +10,7 @@ import { DEAL_STAGES, DEAL_KINDS, CLOSED, dealAlert, dealTotals, nextStage, mone
 import { GOAL_KINDS, DEFAULT_GOALS, weekStart, goalProgress } from "./goals.js";
 import { createDraftEditor } from "./needsyou.js";
 import { createNotes } from "./notes.js";
-import { createMail, fetchUnread } from "./mail.js";
+import { createMail, fetchUnread } from "./mail.js?v=20261217";
 import { createLearn } from "./learn.js";
 import { sessionAt, session } from "./learn-plan.js";
 import { logoTile } from "./logos.js";
