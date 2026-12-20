@@ -67,7 +67,7 @@ function toast(msg) {
 const PAGES = [
   ["overview", "Overview", "G O"], ["ask", "Dave AI", "G A"], ["mail", "Mail", "G M"], ["calendar", "Calendar", "G C"], ["ideas", "Ideas", "G I"],
   ["post", "Post to socials", "G P"], ["notes", "Notes", "G N"], ["search", "Google Search", "G S"], ["deals", "Brand deals", "G D"],
-  ["webcreator", "WebCreator", "G W"], ["learn", "Learn to code", "G L"],
+  ["webcreator", "Brass Awning", "G W"], ["learn", "Learn to code", "G L"],
 ];
 // Clicking a stand-in button reuses the dashboard's own handlers for these actions.
 function press(attrs) {

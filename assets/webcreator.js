@@ -1,11 +1,11 @@
-// WebCreator: Dave's freelance website business (webcreator.techbydave.com).
+// Brass Awning (formerly WebCreator): Dave's web design studio (brassawning.com).
 // Pure data and helpers (no DOM), so they can be unit tested.
 // Client work is stored in the ideas table (platform "WebCreator" or "Client"),
 // and the business numbers in the metrics table under source "webcreator",
 // so this page needs no database changes.
 
 export const WC_SOURCE = "webcreator";
-export const WC_SITE = "https://webcreator.techbydave.com";
+export const WC_SITE = "https://brassawning.com";
 
 export const WC_LINKS = [
   ["Website", WC_SITE],

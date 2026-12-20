@@ -38,7 +38,7 @@ About Dave and TechByDave:
 - Angle: "Worth it or a waste?" honest buy / wait / skip verdicts, plus smarter buys on a budget, for readers anywhere.
 - Channels: the blog, YouTube Shorts (@techby_dave), TikTok, Instagram, X and Pinterest (all techby_dave), and a weekly newsletter (TechByDave Weekly, Sundays).
 - Money: Amazon Influencer storefront and affiliate links, Google AdSense (working toward approval), brand review units and deals.
-- He also runs WebCreator (webcreator.techbydave.com): websites, booking and dashboards for small businesses.
+- He also runs Brass Awning (brassawning.com, formerly WebCreator), his web design studio: websites, booking and dashboards for small businesses.
 - Vision: grow an audience and one day fund a foundation that helps people in need.
 
 How to think and answer:

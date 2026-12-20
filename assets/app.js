@@ -559,7 +559,7 @@ function renderWebCreator() {
       ? `${dueN ? `<b>${dueN} follow-up${dueN === 1 ? "" : "s"} due</b>, ` : ""}${p.count.new} to contact, ${p.count.contacted + p.count.talking} in conversation, ${p.clients} client${p.clients === 1 ? "" : "s"}.`
       : "Your web design business: leads, clients and what's next.";
   }
-  $("#wc-links").innerHTML = [["Open WebCreator site", WC_SITE], ...WC_LINKS.slice(1)].map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)} ↗</a>`).join("");
+  $("#wc-links").innerHTML = [["Open Brass Awning site", WC_SITE], ...WC_LINKS.slice(1)].map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)} ↗</a>`).join("");
 
   // Stage tabs
   const tabs = [["active", "Active", p.active], ...LEAD_STAGES.map(([k, t]) => [k, t, p.count[k]]), ["all", "All", leads.length]];
@@ -724,7 +724,7 @@ $("#wc-form").addEventListener("submit", async (e) => {
     await store.saveMetrics(rows);
     const keys = new Set(rows.map((r) => `${r.day}|${r.source}|${r.metric}`));
     state.rows = [...state.rows.filter((r) => !keys.has(`${r.day}|${r.source}|${r.metric}`)), ...rows];
-    $("#wc-dialog").close(); renderAll(); toast("WebCreator numbers saved");
+    $("#wc-dialog").close(); renderAll(); toast("Brass Awning numbers saved");
   } catch (ex) { $("#wc-msg").textContent = ex.message; }
 });
 
@@ -758,7 +758,7 @@ function renderNeedsYou(today) {
   const items = [
     ...learn,
     ...leadsDue.map(({ l, a }) => `<button class="ny-item ${a.level === "late" ? "late" : "soon"}" data-lead="${esc(l.id)}"><span class="ny-ic lead" aria-hidden="true">W</span>
-      <span class="ny-text"><b>${esc(l.name)}</b><span>WebCreator: ${esc(a.text.toLowerCase())}</span></span></button>`),
+      <span class="ny-text"><b>${esc(l.name)}</b><span>Brass Awning: ${esc(a.text.toLowerCase())}</span></span></button>`),
     ...deals.map(({ d, a }) => `<button class="ny-item ${a.level}" data-deal="${esc(d.id)}"><span class="ny-ic deal" aria-hidden="true">$</span>
       <span class="ny-text"><b>${esc(d.brand)}${d.product ? ` · ${esc(d.product)}` : ""}</b><span>${esc(a.text)}</span></span></button>`),
     ...drafts.map((d) => `<button class="ny-item ${draftTodo(d) ? "" : "ready"}" data-draft="${esc(d.id)}"><span class="ny-ic draft" aria-hidden="true">${draftTodo(d) ? "✎" : "✓"}</span>
@@ -1122,7 +1122,7 @@ const SUBS = {
   mail: "Every inbox in one place. Read, reply and send.",
   post: "Write once, then post to every account at once or schedule it.",
 };
-const TITLES = { overview: null, search: "Google Search", calendar: "Content calendar", ideas: "Ideas board", deals: "Brand deals", webcreator: "WebCreator", notes: "Notes", learn: "Learn to code", ask: "Dave AI", post: "Post to socials", mail: "Mail" };
+const TITLES = { overview: null, search: "Google Search", calendar: "Content calendar", ideas: "Ideas board", deals: "Brand deals", webcreator: "Brass Awning", notes: "Notes", learn: "Learn to code", ask: "Dave AI", post: "Post to socials", mail: "Mail" };
 function route() {
   const v = (location.hash || "#overview").slice(1);
   state.view = TITLES.hasOwnProperty(v) ? v : "overview";
@@ -1198,7 +1198,7 @@ function chatContext() {
     wf.due.length ? `follow-ups due: ${wf.due.map((x) => `${x.l.name} (${x.a.text})`).join(", ")}` : "",
     ...state.ideas.filter((i) => isClientWork(i) && i.status !== "posted").map((i) => `to-do ${i.title}`),
   ].filter(Boolean);
-  if (wc.length || wcOpen.length) lines.push(`- WebCreator (freelance websites, webcreator.techbydave.com): ${[wc.join(", "), wcOpen.length ? `open client work: ${wcOpen.join("; ")}` : ""].filter(Boolean).join("; ")}`);
+  if (wc.length || wcOpen.length) lines.push(`- Brass Awning (his web design studio, formerly WebCreator, brassawning.com): ${[wc.join(", "), wcOpen.length ? `open client work: ${wcOpen.join("; ")}` : ""].filter(Boolean).join("; ")}`);
   const visits = sum(series(state.rows, "website", "visits", from, today));
   if (visits) lines.push(`- Website: ${visits} visits in the last 30 days`);
   const clicks = sum(series(state.rows, "search", "clicks", from, today)), impr = sum(series(state.rows, "search", "impressions", from, today));

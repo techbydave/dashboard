@@ -7,7 +7,7 @@ Your private mission control at **dashboard.techbydave.com**: website traffic, f
 | **Overview** | Total audience, website visits, newsletter subscribers and posts published, each with change over 7, 30 or 90 days. A website-visits chart (hover for each day, or open the table view). A card per platform. "Up next": what's due soon and which drafts still need your take. |
 | **Calendar** | A month view of published posts (✓), drafts (✎) and ideas (✦), pulled live from the `techbydave/techbydave` repo. Drag an unscheduled idea onto a day to schedule it. Tap a day to see everything on it, or turn any post into a Short idea. |
 | **Ideas** | A board with Ideas → Planned → Making it → Posted. Drag cards between columns. |
-| **WebCreator** | Your freelance website business: links to webcreator.techbydave.com, Fiverr, Upwork and @webcreator.dave, your numbers (Instagram followers, clients, earnings, reviews; tap "Update numbers"), a Leads → Booked → Building → Delivered board for client work, and what you sell. Uses the existing tables, so no database update is needed. |
+| **Brass Awning** (formerly WebCreator) | Your web design studio: links to brassawning.com, Fiverr, Upwork and @webcreator.dave, your numbers (Instagram followers, clients, earnings, reviews; tap "Update numbers"), a Leads → Booked → Building → Delivered board for client work, and what you sell. Uses the existing tables, so no database update is needed. |
 | **Mail** | All your Resend inboxes in one place: read, reply, forward and send new email. See [Mail](#mail). |
 | **Weekly check-in** | A 30-second form for the apps without a free API (TikTok, X, Pinterest). |
 
@@ -134,7 +134,7 @@ Cost: the first 2 connected accounts are free, then $6/month each. X also bills 
 
 ## Deals and goals
 
-**WebCreator** (its own page) is where you run the web design business. **Today** lists follow-ups that are due and the next businesses to reach out to. Every lead moves To contact → Reached out → Talking → Building → Live (or Not interested). After a call or visit, tap **Log** and pick what happened ("Called, no answer", "Spoke to them", "Sent the free audit"…): it writes a dated line in the notes, moves the lead along and sets the next follow-up for you. Search with `/`, filter by stage or priority, and track prices and what's been paid. Follow-ups due also show in **Needs you** on the Overview.
+**Brass Awning** (its own page) is where you run the web design business. **Today** lists follow-ups that are due and the next businesses to reach out to. Every lead moves To contact → Reached out → Talking → Building → Live (or Not interested). After a call or visit, tap **Log** and pick what happened ("Called, no answer", "Spoke to them", "Sent the free audit"…): it writes a dated line in the notes, moves the lead along and sets the next follow-up for you. Search with `/`, filter by stage or priority, and track prices and what's been paid. Follow-ups due also show in **Needs you** on the Overview.
 
 **Brand deals** (its own page) tracks every brand from first email to getting paid: Talking → Agreed → Product on the way → Making content → Posted → Paid. Cards flag deals that are overdue, due within 3 days, posted but unpaid, or quiet for 7 days ("Contacted today" resets the nudge).
 
@@ -182,6 +182,6 @@ The `blog-drafts` function (`supabase/functions/blog-drafts/index.ts`) is deploy
 ## Shortcuts and personal settings
 
 - **Ctrl+K** (or **⌘K**, **/** or **?**): search pages and actions, then press Enter.
-- **G** then a letter jumps to a page: **O** Overview, **A** AI, **M** Mail, **C** Calendar, **I** Ideas, **P** Post, **N** Notes, **S** Search, **D** Deals, **W** WebCreator, **L** Learn.
+- **G** then a letter jumps to a page: **O** Overview, **A** AI, **M** Mail, **C** Calendar, **I** Ideas, **P** Post, **N** Notes, **S** Search, **D** Deals, **W** Brass Awning, **L** Learn.
 - **N** new idea · **C** weekly check-in · **F** Focus mode (the Overview shows only this week's work) · **T** light or dark (Midnight glass) · **,** customize.
 - **Customize** (the gear next to Search, or **,**): the look (**Studio**, the default: white cards, a black icon rail down the left and soft lavender; or **Midnight glass**: the dark night-sky look with the full side menu), accent color, roomy or compact spacing, and which Overview sections show, in what order. Saved on each device.
