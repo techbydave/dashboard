@@ -1361,3 +1361,12 @@ body:not(.is-overview) .focus-btn { display: none; }
   .is-ask .top { display: none; }
   .is-ask .ai { height: calc(100dvh - 118px - env(safe-area-inset-bottom)); min-height: 380px; margin-top: -6px; }
 }
+
+/* Motion kit (micro.js) */
+:root{--mi-glow:rgba(255,255,255,.07);--mi-toast-bg:#0e1324;--mi-toast-ink:#e9edfa}
+[data-theme=light]{--mi-glow:rgba(108,92,231,.08);--mi-toast-bg:#15161c;--mi-toast-ink:#fff}
+.btn.icon-only.mi-xbtn{width:auto;min-width:32px;padding:6px 8px}
+.btn.icon-only.mi-xbtn .mi-xl{font-size:12px;font-weight:600}
+.mi-dragging{opacity:.96}
+#board .card,.idea-pill,.chip[data-move]{touch-action:manipulation;cursor:grab}
+.cell.mi-drop-on,#unscheduled.mi-drop-on,.col-body.mi-drop-on{outline:2px dashed var(--accent,#7c6cf0);outline-offset:-2px;border-radius:12px}

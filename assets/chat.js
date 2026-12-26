@@ -327,7 +327,7 @@ export function createChat({ root, demo, endpoint, getToken, getContext, toast, 
     m.status ? `<p class="ai-status"><span class="spin"></span>${esc(m.status)}</p>` : !m.content && !m.actions?.length ? '<span class="typing"><i></i><i></i><i></i></span>' : ""}`;
   const bubble = (m, i) => `<div class="msg ${m.role}" data-i="${i}">${m.role === "assistant"
     ? `<div class="msg-avatar" aria-hidden="true"><span class="beacon-dot"></span></div><div class="msg-body">${assistantInner(m)}</div>${
-      m.content && !m.live ? `<button type="button" class="msg-copy" data-copy="${i}" aria-label="Copy this answer" title="Copy"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg></button>` : ""}`
+      m.content && !m.live ? `<button type="button" class="msg-copy mi-morph" data-copy="${i}" aria-label="Copy this answer" title="Copy"><svg class="mi-a" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg><svg class="mi-b" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>` : ""}`
     : `<div class="msg-body">${attachHtml(m.files)}${m.content ? esc(m.content).replace(/\n/g, "<br>") : ""}</div>`}</div>`;
 
   function draw() {
@@ -349,7 +349,7 @@ export function createChat({ root, demo, endpoint, getToken, getContext, toast, 
   }
   log.addEventListener("click", async (e) => {
     const c = e.target.closest("[data-copy]");
-    if (c) { try { await navigator.clipboard.writeText(messages[Number(c.dataset.copy)]?.content || ""); toast?.("Copied"); } catch { toast?.("Couldn't copy"); } }
+    if (c) { try { await navigator.clipboard.writeText(messages[Number(c.dataset.copy)]?.content || ""); window.MI ? window.MI.morphOnce(c) : toast?.("Copied"); } catch { toast?.("Couldn't copy"); } }
   });
 
   function setBusy(busy) {

@@ -455,7 +455,7 @@ function renderCalendar() {
     const shown = list.slice(0, 3);
     return `<div class="cell${inMonth ? "" : " out"}${day === today ? " today" : ""}${day < today ? " past" : ""}" data-day="${day}" tabindex="0" role="button" aria-label="${fmt(day, { weekday: "long", month: "long", day: "numeric" })}, ${list.length} item${list.length === 1 ? "" : "s"}">
       <span class="num">${Number(day.slice(8))}</span>
-      <div class="chips">${shown.map((e) => `<span class="chip ${e.type}${e.type === "idea" && e.status === DONE ? " done" : ""}" title="${TYPE_LABEL[e.type]}: ${esc(e.title)}"><em aria-label="${TYPE_LABEL[e.type]}:">${TYPE_MARK[e.type]}</em>${esc(e.title)}</span>`).join("")}
+      <div class="chips">${shown.map((e) => `<span class="chip ${e.type}${e.type === "idea" && e.status === DONE ? " done" : ""}"${e.type === "idea" ? ` data-move="${esc(e.id)}" data-key="${esc(e.id)}"` : ""} title="${TYPE_LABEL[e.type]}: ${esc(e.title)}"><em aria-label="${TYPE_LABEL[e.type]}:">${TYPE_MARK[e.type]}</em>${esc(e.title)}</span>`).join("")}
       ${list.length > 3 ? `<span class="more">+${list.length - 3} more</span>` : ""}</div>
       <div class="dots" aria-hidden="true">${list.slice(0, 4).map((e) => `<i class="${e.type}">${TYPE_MARK[e.type]}</i>`).join("")}</div>
     </div>`;
@@ -463,12 +463,29 @@ function renderCalendar() {
 
   const unscheduled = state.ideas.filter((i) => !i.due && i.status !== "posted");
   $("#unscheduled").innerHTML = unscheduled.length
-    ? unscheduled.map((i) => `<button class="idea-pill" draggable="true" data-drag="${esc(i.id)}" data-idea="${esc(i.id)}"><span class="grip" aria-hidden="true">⋮⋮</span><span>${esc(i.title)}</span><span class="tag">${esc(i.platform || "")}</span></button>`).join("")
+    ? unscheduled.map((i) => `<button class="idea-pill" data-move="${esc(i.id)}" data-key="${esc(i.id)}" data-idea="${esc(i.id)}"><span class="grip" aria-hidden="true">⋮⋮</span><span>${esc(i.title)}</span><span class="tag">${esc(i.platform || "")}</span></button>`).join("")
     : `<p class="muted small">Every idea has a date. Nice planning.</p>`;
   const drafts = state.content.filter((e) => e.type === "draft").sort((a, b) => b.day.localeCompare(a.day));
   $("#drafts-list").innerHTML = drafts.length
     ? drafts.map((d) => `<button class="draft-row" data-draft="${esc(d.id)}"><b>${esc(d.title)}</b><span class="muted small">${fmt(d.day, { month: "short", day: "numeric" })} · <span class="${draftTodo(d) ? "attn-text" : ""}">${draftLabel(d)}</span></span></button>`).join("")
     : `<p class="muted small">No drafts waiting.</p>`;
+  setupCalDrag();
+}
+
+// Drag an idea onto a day to schedule it, between days to move it, or back to "Unscheduled".
+function setupCalDrag() {
+  if (!window.MI) return;
+  [$("#unscheduled"), ...document.querySelectorAll("#cal-grid .cell")].forEach((list) => MI.sortable(list, {
+    items: "[data-move]", group: "cal", into: ".chips",
+    onEnd: async (item, to) => {
+      const idea = state.ideas.find((x) => x.id === item.dataset.move), day = to.dataset.day || null;
+      if (!idea || day === (idea.due || null)) return renderCalendar();
+      try {
+        await saveIdea({ ...idea, due: day, status: day && idea.status === "idea" ? "planned" : idea.status }, true);
+        toast(day ? `Scheduled for ${fmt(day, { weekday: "short", month: "short", day: "numeric" })}` : "Unscheduled");
+      } catch (ex) { toast(ex.message); renderCalendar(); }
+    },
+  }));
 }
 
 function openDay(day) {
@@ -499,7 +516,7 @@ function renderBoard() {
     return `<section class="col" data-stage="${key}">
       <header><h2>${label}</h2><span class="count">${list.length}</span></header>
       <div class="col-body">
-        ${list.map((i) => `<button class="card" draggable="true" data-drag="${esc(i.id)}" data-idea="${esc(i.id)}">
+        ${list.map((i) => `<button class="card" data-key="${esc(i.id)}" data-idea="${esc(i.id)}">
           <span class="tag">${esc(i.platform || "Idea")}</span>
           <b>${esc(i.title)}</b>
           ${i.notes ? `<span class="muted small clamp">${esc(i.notes)}</span>` : ""}
@@ -509,6 +526,22 @@ function renderBoard() {
       </div>
     </section>`;
   }).join("");
+  setupBoardDrag();
+}
+
+// Drag a card to another column: it lifts, the others slide out of the way, and it settles where you drop it.
+function setupBoardDrag() {
+  if (!window.MI) return;
+  document.querySelectorAll("#board .col-body").forEach((list) => MI.sortable(list, {
+    items: ".card", group: "board", last: ".add-card",
+    onEnd: async (item, to) => {
+      const stage = to.closest(".col")?.dataset.stage, idea = state.ideas.find((x) => x.id === item.dataset.idea);
+      if (!idea || !stage) return;
+      if (stage === idea.status) return;
+      try { await saveIdea({ ...idea, status: stage }, true); toast(`Moved to ${STAGES.find((s) => s[0] === stage)[1]}`); }
+      catch (ex) { toast(ex.message); renderBoard(); }
+    },
+  }));
 }
 
 // ---------------------------------------------------------------------------
@@ -538,14 +571,14 @@ function leadRow(l, today) {
   const a = leadAlert(l, today), nx = nextLeadStage(l.stage);
   const act = ["new", "contacted", "talking"].includes(l.stage) ? logMenu(l.id, l.stage === "new" ? "Log contact" : "Log")
     : nx ? `<button class="btn sm ghost" type="button" data-lead-next="${esc(l.id)}">Mark ${esc(STAGE_NAME[nx].toLowerCase())}</button>` : "";
-  return `<div class="lead-row${a ? " " + a.level : ""}" role="listitem">
+  return `<div class="lead-row${a ? " " + a.level : ""}" role="listitem" data-key="${esc(l.id)}">
     <button class="lead-open" type="button" data-lead="${esc(l.id)}">
       <span class="pri pri-${esc(l.priority || "next")}" title="${esc(PRIORITY_NAME[l.priority] || "")}"></span>
       <span class="lead-name"><b>${esc(l.name)}</b><span>${leadMeta(l)}${l.problem ? `<i class="lead-prob">${esc(l.problem)}</i>` : ""}</span></span>
       <span class="stage st-${esc(l.stage)}">${esc(STAGE_NAME[l.stage] || l.stage)}</span>
       ${leadWhen(l, today)}
     </button>
-    <div class="lead-acts">${l.phone ? `<a class="btn sm ghost icon-only" href="${callHref(l.phone)}" aria-label="Call ${esc(l.name)}" title="${esc(l.phone)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 3.5h3l1.5 4.2-2 1.3a11 11 0 0 0 5.9 5.9l1.3-2 4.2 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg></a>` : ""}${act}</div>
+    <div class="lead-acts">${l.phone ? `<a class="btn sm ghost icon-only mi-xbtn" href="${callHref(l.phone)}" aria-label="Call ${esc(l.name)}" title="${esc(l.phone)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 3.5h3l1.5 4.2-2 1.3a11 11 0 0 0 5.9 5.9l1.3-2 4.2 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg><span class="mi-xl" aria-hidden="true"><span>Call</span></span></a>` : ""}${act}</div>
   </div>`;
 }
 
@@ -618,7 +651,7 @@ function renderWcList() {
 }
 
 $("#wc-q").addEventListener("input", (e) => { state.wcQ = e.target.value; state.wcShow = 30; renderWcList(); });
-$("#wc-pri").addEventListener("change", (e) => { state.wcPri = e.target.value; state.wcShow = 30; renderWcList(); });
+$("#wc-pri").addEventListener("change", (e) => { state.wcPri = e.target.value; state.wcShow = 30; window.MI ? MI.flip("#wc-list", renderWcList) : renderWcList(); });
 document.addEventListener("keydown", (e) => {
   if (state.view !== "webcreator" || e.key !== "/" || /input|textarea|select/i.test(document.activeElement?.tagName || "") || document.querySelector("dialog[open]")) return;
   e.preventDefault(); $("#wc-q").focus();
@@ -692,12 +725,18 @@ $("#lead-form").addEventListener("submit", async (e) => {
     follow_up: $("#ld-follow_up").value || null, notes, last_contact: log ? today : editingLead?.last_contact || null };
   try { await saveLead(l, editingLead ? "Saved" : `${name} added`); $("#lead-dialog").close(); } catch (ex) { $("#lead-msg").textContent = ex.message; }
 });
-$("#lead-delete").addEventListener("click", async (e) => {
-  const b = e.currentTarget;
-  if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Tap again to delete"; return; }
-  try { await store.deleteLead(editingLead.id); state.leads = state.leads.filter((x) => x.id !== editingLead.id); $("#lead-dialog").close(); renderAll(); toast("Deleted"); }
-  catch (ex) { $("#lead-msg").textContent = ex.message; }
+$("#lead-delete").addEventListener("click", () => {
+  const l = editingLead; if (!l) return;
+  state.leads = state.leads.filter((x) => x.id !== l.id); $("#lead-dialog").close(); renderAll();
+  undoable(`${l.name} deleted`, () => store.deleteLead(l.id), () => { state.leads.push(l); renderAll(); });
 });
+
+// Delete now, undo for 5 seconds. The real delete only runs if you don't press Undo.
+function undoable(label, commit, restore) {
+  const run = () => Promise.resolve().then(commit).catch((ex) => { toast(ex.message); restore(); });
+  if (!window.MI) { toast(label); return run(); }
+  MI.undo({ label, commit: run, onUndo: restore });
+}
 
 function openWcNumbers() {
   $("#wc-fields").innerHTML = WC_NUMBERS.map((n) => {
@@ -933,11 +972,10 @@ $("#deal-form").addEventListener("submit", async (e) => {
     notes: $("#dl-notes").value.trim() || null };
   try { await saveDeal(d, "Deal saved"); $("#deal-dialog").close(); } catch (ex) { $("#deal-msg").textContent = ex.message; }
 });
-$("#deal-delete").addEventListener("click", async (e) => {
-  const b = e.currentTarget;
-  if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Tap again to delete"; return; }
-  try { await store.deleteDeal(editingDeal.id); state.deals = state.deals.filter((x) => x.id !== editingDeal.id); $("#deal-dialog").close(); renderAll(); toast("Deal deleted"); }
-  catch (ex) { $("#deal-msg").textContent = ex.message; }
+$("#deal-delete").addEventListener("click", () => {
+  const d = editingDeal; if (!d) return;
+  state.deals = state.deals.filter((x) => x.id !== d.id); $("#deal-dialog").close(); renderAll();
+  undoable("Deal deleted", () => store.deleteDeal(d.id), () => { state.deals.push(d); renderAll(); });
 });
 
 // ---------------------------------------------------------------------------
@@ -972,14 +1010,10 @@ $("#idea-form").addEventListener("submit", async (e) => {
   const patch = { ...(editingIdea || { id: uid() }), title, platform: $("#i-platform").value, status: $("#i-status").value, due: $("#i-due").value || null, notes: $("#i-notes").value.trim() || null };
   try { await saveIdea(patch); $("#idea-dialog").close(); } catch (ex) { $("#idea-msg").textContent = ex.message; }
 });
-$("#idea-delete").addEventListener("click", async (e) => {
-  const b = e.currentTarget;
-  if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Tap again to delete"; return; }
-  try {
-    await store.deleteIdea(editingIdea.id);
-    state.ideas = state.ideas.filter((x) => x.id !== editingIdea.id);
-    $("#idea-dialog").close(); renderAll(); toast("Idea deleted");
-  } catch (ex) { $("#idea-msg").textContent = ex.message; }
+$("#idea-delete").addEventListener("click", () => {
+  const idea = editingIdea; if (!idea) return;
+  state.ideas = state.ideas.filter((x) => x.id !== idea.id); $("#idea-dialog").close(); renderAll();
+  undoable("Idea deleted", () => store.deleteIdea(idea.id), () => { state.ideas.push(idea); renderAll(); });
 });
 
 function openCheckin() {
@@ -1039,7 +1073,7 @@ document.addEventListener("click", async (e) => {
   const nl = t.closest("[data-new-lead]");
   if (nl) return openLead(null, nl.dataset.stage ? { stage: nl.dataset.stage, priority: "start" } : {});
   const wt = t.closest("[data-wc-tab]");
-  if (wt) { state.wcTab = wt.dataset.wcTab; state.wcShow = 30; lsSet("tbd-wc-tab", state.wcTab); return renderWebCreator(); }
+  if (wt) { state.wcTab = wt.dataset.wcTab; state.wcShow = 30; lsSet("tbd-wc-tab", state.wcTab); return window.MI ? MI.flip("#wc-list", renderWebCreator) : renderWebCreator(); }
   if (t.closest("[data-wc-more]")) { state.wcShow += 30; return renderWcList(); }
   const nw = t.closest("[data-new-wc]");
   if (nw) return openIdea(null, { platform: "Client", status: nw.dataset.stageNew || "planned" });
@@ -1098,8 +1132,8 @@ document.addEventListener("drop", async (e) => {
   } catch (ex) { toast(ex.message); }
 });
 
-$("#cal-prev").onclick = () => { const c = state.cal; state.cal = c.m ? { y: c.y, m: c.m - 1 } : { y: c.y - 1, m: 11 }; renderCalendar(); };
-$("#cal-next").onclick = () => { const c = state.cal; state.cal = c.m < 11 ? { y: c.y, m: c.m + 1 } : { y: c.y + 1, m: 0 }; renderCalendar(); };
+$("#cal-prev").onclick = () => { const c = state.cal; state.cal = c.m ? { y: c.y, m: c.m - 1 } : { y: c.y - 1, m: 11 }; renderCalendar(); window.MI?.slide($("#cal-grid"), -1); };
+$("#cal-next").onclick = () => { const c = state.cal; state.cal = c.m < 11 ? { y: c.y, m: c.m + 1 } : { y: c.y + 1, m: 0 }; renderCalendar(); window.MI?.slide($("#cal-grid"), 1); };
 $("#cal-today").onclick = () => { state.cal = null; renderCalendar(); };
 
 $("#range").addEventListener("click", (e) => {
@@ -1140,10 +1174,13 @@ function route() {
 document.querySelectorAll(".nav a, .side-foot > .btn").forEach((a) => { a.title = a.textContent.trim().replace(/\d+$/, "").trim(); });
 document.querySelectorAll(".side-search").forEach((b) => { b.title = "Search (Ctrl K)"; });
 // Pages cross-fade when you switch (skipped if you prefer less motion)
+// Pages slide in from the side you're heading to: down the menu slides from the right, up from the left.
+const NAV_ORDER = ["overview", "ask", "mail", "calendar", "ideas", "post", "notes", "search", "deals", "webcreator", "learn"];
 window.addEventListener("hashchange", () => {
-  if (!document.startViewTransition || REDUCED || $("#app").hidden) return route();
-  document.documentElement.classList.add("vt-route");
-  document.startViewTransition(route).finished.finally(() => document.documentElement.classList.remove("vt-route"));
+  const prev = state.view;
+  route();
+  const a = NAV_ORDER.indexOf(prev), b = NAV_ORDER.indexOf(state.view);
+  if (window.MI && !$("#app").hidden && a !== b) MI.slide($("#view-" + state.view), b > a ? 1 : -1);
 });
 let resizeT; window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (state.view === "overview") renderOverview(); if (state.view === "search") renderSearch(); }, 150); });
 
@@ -1366,7 +1403,7 @@ $("#tab-signout").addEventListener("click", signOut);
 $("#tab-more").addEventListener("click", () => $("#more-sheet").showModal());
 $("#more-close").addEventListener("click", () => $("#more-sheet").close());
 $("#more-sheet").addEventListener("click", (e) => { if (e.target.closest("a[data-view]") || e.target === e.currentTarget) $("#more-sheet").close(); });
-document.addEventListener("click", (e) => { if (e.target.closest("[data-needs-all]")) { state.needsAll = true; renderNeedsYou(todayIn(TZ)); } });
+document.addEventListener("click", (e) => { if (e.target.closest("[data-needs-all]")) { state.needsAll = true; const go = () => renderNeedsYou(todayIn(TZ)); window.MI ? MI.grow($("#needs-you"), go) : go(); } });
 document.addEventListener("click", (e) => { if (e.target.closest("[data-up-all]")) { state.upAll = true; renderUpNext(todayIn(TZ)); } });
 
 // ---------------------------------------------------------------------------
@@ -1395,6 +1432,9 @@ async function enter() {
   loadContent().then((c) => { state.content = c; state.contentNote = ""; renderAll(); })
     .catch(() => { state.content = store.demo ? demoContent : []; state.contentNote = store.demo ? "" : "Couldn't reach GitHub to load your drafts. Refresh to try again."; renderAll(); });
 }
+
+// Motion: sliding tab pills, rolling numbers, a soft glow on cards, magnetic main buttons (see micro.js).
+window.MI?.init({ tabs: ".seg, #wc-tabs, #mail-inboxes", count: ".kpi-num", spot: ".kpi, .panel, #board .card", magnet: ".btn.primary:not(.block)" });
 
 (async () => {
   try {

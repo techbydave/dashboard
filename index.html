@@ -12,7 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <!-- Pick the theme before the first paint: your saved choice, otherwise your device setting. -->
   <script>try{var L=(JSON.parse(localStorage.getItem('tbd-prefs')||'{}').look)||'flux';if(L==='flux'){document.documentElement.setAttribute('data-look','flux');document.documentElement.setAttribute('data-theme','light');document.querySelector('meta[name=theme-color]').content='#ededf0';throw 0}var t=localStorage.getItem('tbd-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t);document.querySelector('meta[name=theme-color]').content=t==='light'?'#f2f4fa':'#070a14'}catch(e){}</script>
-  <link rel="stylesheet" href="assets/styles.css?v=20261217b">
+  <link rel="stylesheet" href="assets/styles.css?v=20261226">
   <script>try{var P=JSON.parse(localStorage.getItem('tbd-prefs')||'{}');if(P.accent)document.documentElement.dataset.accent=P.accent;if(P.density)document.documentElement.dataset.density=P.density}catch(e){}</script>
   <script src="config.js"></script>
 </head>
@@ -451,7 +451,8 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <canvas id="sky" aria-hidden="true"></canvas>
-  <script type="module" src="assets/app.js?v=20261217b"></script>
+  <script defer src="assets/micro.js?v=1"></script>
+  <script type="module" src="assets/app.js?v=20261226"></script>
   <script type="module" src="assets/power.js"></script>
   <script defer src="assets/holidays.js"></script>
 </body>

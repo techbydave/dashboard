@@ -114,12 +114,13 @@ export function createNotes({ root, store, toast, uid }) {
     if (t.closest("#note-pin")) { current.pinned = !current.pinned; await persist(); drawDoc(); return; }
     const del = t.closest("#note-del");
     if (del) {
-      if (!del.dataset.armed) { del.dataset.armed = "1"; del.textContent = "Tap again to delete"; return; }
       clearTimeout(saveT); saveT = null;
-      try {
-        if (notes.some((n) => n.id === current.id)) await store.deleteNote(current.id);
-        notes = notes.filter((n) => n.id !== current.id); current = null; drawList(); drawDoc(); toast?.("Note deleted");
-      } catch (err) { toast?.(err.message); }
+      const gone = current, saved = notes.some((n) => n.id === gone.id), at = notes.findIndex((n) => n.id === gone.id);
+      notes = notes.filter((n) => n.id !== gone.id); current = null; drawList(); drawDoc();
+      const commit = () => (saved ? Promise.resolve(store.deleteNote(gone.id)) : Promise.resolve()).catch((err) => { toast?.(err.message); restore(); });
+      const restore = () => { if (saved && !notes.some((n) => n.id === gone.id)) notes.splice(Math.max(0, at), 0, gone); current = gone; drawList(); drawDoc(); };
+      if (window.MI) window.MI.undo({ label: "Note deleted", commit, onUndo: restore });
+      else { toast?.("Note deleted"); commit(); }
     }
   });
   root.addEventListener("input", (e) => {
