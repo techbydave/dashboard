@@ -23,14 +23,15 @@
   const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
   const EASE = "cubic-bezier(.16,1,.3,1)";
   const dur = (ms) => (reduce ? 0 : ms);
-  const opts = { press: "button:not([disabled]), .btn, [data-press], [role=button]", magnet: "", spot: "", count: "", tabs: "" };
+  const opts = { press: "button:not([disabled]), .btn, [data-press], [role=button]", magnet: "", spot: "", count: "", tabs: "", roll: "" };
+  Object.assign(opts, window.MI_OPTS || {});
 
   const css = `
 :root{--mi-ease:${EASE};--mi-toast-bg:#0b1020;--mi-toast-ink:#eef1f6;--mi-toast-btn:#ffffff;--mi-glow:rgba(255,255,255,.10)}
 .mi-has-pill{position:relative;isolation:isolate}
 .mi-has-pill>.mi-pill{position:absolute;left:0;top:0;z-index:0;pointer-events:none;transition:translate .45s var(--mi-ease),width .45s var(--mi-ease),height .45s var(--mi-ease),opacity .2s}
 .mi-has-pill>:not(.mi-pill){position:relative;z-index:1}
-.mi-has-pill>.mi-active-x{background-color:transparent!important;box-shadow:none!important}
+.mi-has-pill>.mi-active-x,.mi-has-pill>*>.mi-active-x{background-color:transparent!important;box-shadow:none!important}
 .mi-glow{position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .35s;background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),var(--mi-glow),transparent 70%);z-index:0}
 [data-mi-spot]:hover>.mi-glow,.mi-spot-on:hover>.mi-glow{opacity:1}
 .mi-morph{display:inline-grid;place-items:center}
@@ -112,13 +113,16 @@
     const pill = box._miPill;
     if (!pill || !box.isConnected) return tabsets.delete(box);
     const items = [...box.children].filter((c) => c !== pill);
-    const act = items.find((c) => c.matches(ACTIVE));
+    const hit = (c) => (c.matches(ACTIVE) ? c : c.firstElementChild?.matches(ACTIVE) ? c.firstElementChild : null);
+    let act = null;
+    for (const c of items) { act = hit(c); if (act) break; }
     if (act && !box._miStyled) { box.classList.remove("mi-has-pill"); act.classList.remove("mi-active-x"); stylePill(box, act); }
     if (pill.parentNode !== box) { box.prepend(pill); instant = true; }
     if (!box.classList.contains("mi-has-pill")) box.classList.add("mi-has-pill");
-    items.forEach((c) => { const want = c === act; if (c.classList.contains("mi-active-x") !== want) c.classList.toggle("mi-active-x", want); });
+    items.forEach((c) => { [c, c.firstElementChild].forEach((n) => { if (!n) return; const want = n === act; if (n.classList.contains("mi-active-x") !== want) n.classList.toggle("mi-active-x", want); }); });
     if (!act || !act.offsetWidth) { pill.style.opacity = "0"; return; }
-    const x = act.offsetLeft, y = act.offsetTop, w = act.offsetWidth, h = act.offsetHeight;
+    const br = box.getBoundingClientRect(), ar = act.getBoundingClientRect();
+    const x = ar.left - br.left - box.clientLeft + box.scrollLeft, y = ar.top - br.top - box.clientTop + box.scrollTop, w = ar.width, h = ar.height;
     if (instant || reduce || pill.style.opacity === "0") pill.style.transition = "none";
     pill.style.opacity = "1";
     pill.style.width = w + "px";
@@ -132,36 +136,62 @@
   const lastVal = new Map();
   const NUM = /^(\D*?)(-?\d[\d,]*(?:\.\d+)?)(\D*)$/;
   function setupCount(el) {
-    if (el._mi || el.children.length) return;
+    if (el._mi) return;
     el._mi = true;
-    const m = (el.textContent || "").trim().match(NUM);
-    if (!m) return;
-    const [, pre, raw, suf] = m;
-    const to = parseFloat(raw.replace(/,/g, ""));
-    const dec = (raw.split(".")[1] || "").length;
-    const comma = raw.includes(",") || Math.abs(to) >= 10000;
     const key = el.dataset.miCount || el.id || "";
-    const from = key && lastVal.has(key) ? lastVal.get(key) : 0;
-    if (key) lastVal.set(key, to);
-    if (from === to || reduce) return;
-    const fmt = (v) => pre + (comma ? v.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }) : v.toFixed(dec)) + suf;
-    const run = () => {
-      const t0 = performance.now(), D = 900;
-      const tick = (t) => {
-        const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3);
-        el.textContent = fmt(from + (to - from) * e);
-        if (k < 1) requestAnimationFrame(tick);
-      };
-      el.textContent = fmt(from);
-      requestAnimationFrame(tick);
+    const parse = () => {
+      if (el.children.length) return null;
+      const m = (el.textContent || "").trim().match(NUM);
+      if (!m) return null;
+      const [, pre, raw, suf] = m;
+      return { pre, suf, to: parseFloat(raw.replace(/,/g, "")), dec: (raw.split(".")[1] || "").length, comma: raw.includes(",") || Math.abs(parseFloat(raw.replace(/,/g, ""))) >= 10000 };
     };
-    const r = el.getBoundingClientRect();
-    if (r.top < innerHeight && r.bottom > 0) run();
-    else {
-      el.textContent = fmt(from);
-      const io = new IntersectionObserver((es) => { if (es[0].isIntersecting) { io.disconnect(); run(); } });
-      io.observe(el);
+    const run = (from, p) => {
+      if (from === p.to || reduce) return;
+      const fmt = (v) => p.pre + (p.comma ? v.toLocaleString("en-US", { minimumFractionDigits: p.dec, maximumFractionDigits: p.dec }) : v.toFixed(p.dec)) + p.suf;
+      const final = el.textContent;
+      const id = (el._miRun = (el._miRun || 0) + 1);
+      const go = () => {
+        const t0 = performance.now(), D = 900;
+        const tick = (t) => {
+          if (el._miRun !== id) return;
+          const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3);
+          el._miLast = k < 1 ? fmt(from + (to0 - from) * e) : final;
+          el.textContent = el._miLast;
+          if (k < 1) requestAnimationFrame(tick);
+        };
+        const to0 = p.to;
+        el._miLast = fmt(from);
+        el.textContent = el._miLast;
+        requestAnimationFrame(tick);
+      };
+      const r = el.getBoundingClientRect();
+      if (r.top < innerHeight && r.bottom > 0) go();
+      else {
+        el._miLast = fmt(from);
+        el.textContent = el._miLast;
+        const io = new IntersectionObserver((es) => { if (es[0].isIntersecting) { io.disconnect(); go(); } });
+        io.observe(el);
+        el._miIO = { final };
+      }
+    };
+    const p = parse();
+    const roll = el.hasAttribute("data-mi-roll");
+    if (p) {
+      const from = key && lastVal.has(key) ? lastVal.get(key) : roll ? p.to : 0;
+      if (key) lastVal.set(key, p.to);
+      el._miVal = p.to;
+      run(from, p);
     }
+    new MutationObserver(() => {
+      if (el.textContent === el._miLast) return;
+      const q = parse();
+      if (!q) return;
+      const from = el._miVal ?? (key && lastVal.get(key)) ?? 0;
+      el._miVal = q.to;
+      if (key) lastVal.set(key, q.to);
+      run(from, q);
+    }).observe(el, { childList: true, characterData: true, subtree: true });
   }
 
   // ---------- 4. expanding cards ----------
@@ -434,6 +464,7 @@
     if (!root.querySelectorAll) return;
     const q = (s) => (s ? [...(root.matches?.(s) ? [root] : []), ...root.querySelectorAll(s)] : []);
     q("[data-mi-tabs]" + (opts.tabs ? "," + opts.tabs : "")).forEach(setupTabs);
+    if (opts.roll) q(opts.roll).forEach((el) => el.setAttribute("data-mi-roll", ""));
     if (opts.count) q(opts.count).forEach((el) => { if (!el.dataset.miCount) el.dataset.miCount = "auto" + [...document.querySelectorAll(opts.count)].indexOf(el); });
     q("[data-mi-count]").forEach(setupCount);
     q("[data-mi-magnet]" + (opts.magnet ? "," + opts.magnet : "")).forEach(setupMagnet);
