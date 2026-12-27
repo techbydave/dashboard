@@ -119,7 +119,7 @@ export function sparkline(data, { w = 120, h = 36 } = {}) {
   return `<svg class="spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><path d="${d}"/><circle cx="${x(li)}" cy="${y(data[li].value)}" r="3"/></svg>`;
 }
 
-// Pill bars on pale tracks (the Studio look): the last two weeks; days above average get the second color.
+// Pill bars on pale tracks (the Brass look): the last two weeks; days above average get the second color.
 export function bars(data, { w = 200, h = 38, max = 14 } = {}) {
   const pts = data.slice(-max);
   if (pts.length < 2) return `<svg class="spark bars" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="${w}" y1="${h - 1}" y2="${h - 1}" class="spark-empty"/></svg>`;

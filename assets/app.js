@@ -205,7 +205,7 @@ function toast(msg) {
   const t = $("#toast"); t.textContent = msg; t.classList.add("show");
   clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2800);
 }
-// Little trend charts: pill bars in the Studio look, a line in Midnight glass.
+// Little trend charts: pill bars in the Brass look, a line in Midnight.
 const spark = (data, o) => (document.documentElement.dataset.look === "flux" ? bars(data, { w: 200, h: o.h }) : sparkline(data, o));
 function greeting() { const h = new Date().getHours(); return h < 5 ? "Up late, Dave?" : h < 12 ? "Good morning, Dave" : h < 18 ? "Good afternoon, Dave" : "Good evening, Dave"; }
 function deltaChip(v, { pct = false, suffix = "" } = {}) {
@@ -1170,7 +1170,7 @@ function route() {
   $("#range").hidden = !["overview", "search"].includes(state.view);
   renderAll();
 }
-// The Studio look shows the menu as icons only, so each link and button gets its name as a tooltip.
+// The Brass look shows the menu as icons only, so each link and button gets its name as a tooltip.
 document.querySelectorAll(".nav a, .side-foot > .btn").forEach((a) => { a.title = a.textContent.trim().replace(/\d+$/, "").trim(); });
 document.querySelectorAll(".side-search").forEach((b) => { b.title = "Search (Ctrl K)"; });
 // Pages cross-fade when you switch (skipped if you prefer less motion)
@@ -1332,10 +1332,10 @@ function loginArt() {
     }
     const bx = W * 0.78, by = H * 0.22, p = 1 + Math.sin(t * 2) * 0.06;
     const g = ctx.createRadialGradient(bx, by, 0, bx, by, 160 * dpr);
-    g.addColorStop(0, "rgba(255,179,71,.35)"); g.addColorStop(1, "rgba(255,179,71,0)");
+    g.addColorStop(0, "rgba(238,241,245,.35)"); g.addColorStop(1, "rgba(238,241,245,0)");
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    ctx.beginPath(); ctx.arc(bx, by, 16 * dpr * p, 0, 6.283); ctx.fillStyle = "#ffb347"; ctx.fill();
-    ctx.beginPath(); ctx.arc(bx, by, 30 * dpr * p, 0, 6.283); ctx.strokeStyle = "rgba(255,179,71,.35)"; ctx.lineWidth = 3 * dpr; ctx.stroke();
+    ctx.beginPath(); ctx.arc(bx, by, 16 * dpr * p, 0, 6.283); ctx.fillStyle = "#eef1f5"; ctx.fill();
+    ctx.beginPath(); ctx.arc(bx, by, 30 * dpr * p, 0, 6.283); ctx.strokeStyle = "rgba(238,241,245,.35)"; ctx.lineWidth = 3 * dpr; ctx.stroke();
     if (!REDUCED && !$("#login").hidden) artRaf = requestAnimationFrame(frame);
   }
   cancelAnimationFrame(artRaf); artRaf = requestAnimationFrame(frame);

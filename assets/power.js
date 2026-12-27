@@ -20,7 +20,7 @@ const KEY = "tbd-prefs";
 let prefs = normalizePrefs((() => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { return {}; } })());
 function save() { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* private mode */ } }
 
-// Studio is a light look, so it always uses the light colors; Midnight glass follows your light/dark choice.
+// Studio is a light look, so it always uses the light colors; Midnight follows your light/dark choice.
 function savedTheme() {
   try { const t = localStorage.getItem("tbd-theme"); if (t === "light" || t === "dark") return t; } catch { /* private mode */ }
   return matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
@@ -214,7 +214,7 @@ document.addEventListener("keydown", (e) => {
   if (k === ",") return openSettings();
   if (k === "n") return press({ "data-new-idea": "" });
   if (k === "c") return press({ "data-open": "checkin" });
-  if (k === "t") { if (prefs.look === "flux") return toast("Studio is a light look. Switch to Midnight glass in Customize for dark mode."); return $("#theme-toggle")?.click(); }
+  if (k === "t") { if (prefs.look === "flux") return toast("Brass is a light look. Switch to Midnight in Customize for dark mode."); return $("#theme-toggle")?.click(); }
 });
 document.addEventListener("click", (e) => {
   if (e.target.closest("[data-palette]")) { e.preventDefault(); openPalette(); }

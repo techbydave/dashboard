@@ -1,6 +1,6 @@
 // Pure helpers for the dashboard's personal settings and command palette (no DOM, so they can be tested).
 
-export const LOOKS = [["flux", "Studio", "White cards, a black icon rail and soft lavender"], ["midnight", "Midnight glass", "Dark night sky, menu down the side"]];
+export const LOOKS = [["flux", "Brass", "White cards on lunar silver, a navy icon rail"], ["midnight", "Midnight", "Midnight navy glass, menu down the side"]];
 export const ACCENTS = [["amber", "Amber"], ["sky", "Sky"], ["mint", "Mint"], ["violet", "Violet"], ["rose", "Rose"]];
 export const BLOCKS = [["numbers", "Key numbers"], ["week", "This week, Needs you and Up next"], ["growth", "Website visits"], ["platforms", "Platforms"]];
 export function normalizePrefs(raw) {
