@@ -97,6 +97,8 @@ async function jpegBase64(file) {
   return btoa(bin);
 }
 
+// Today in Toronto, as YYYY-MM-DD
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 const keyOf = (p) => `${p.name}|${p.hint.slice(0, 80)}`; // stable until that slot is filled
@@ -178,6 +180,7 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
       S.cur.verdict = VERDICTS.includes((fm.verdict || "").toUpperCase()) ? fm.verdict.toUpperCase() : "";
       S.cur.vline = /^\[\[/.test(fm.verdict_line || "") ? "" : (fm.verdict_line || "");
       S.cur.saved = lsGet(`tbd-bm:${file}`) || {};
+      S.cur.date = S.cur.saved.__date || fm.date || "";
     } catch (err) { S.cur.error = err.message; }
     S.cur.loading = false;
     drawEditor();
@@ -251,9 +254,15 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
     const gh = `https://github.com/${REPO}/edit/main/drafts/${encodeURIComponent(c.file)}`;
     box.innerHTML = `<div class="bm-editor">
       <header class="bm-head">
-        <span class="bm-meta">${esc(fm.date || c.meta.date)}${fm.type ? ` · ${esc(fm.type)}` : ""}${fm.tags ? ` · ${esc(fm.tags)}` : ""}</span>
+        <span class="bm-meta">${fm.type ? esc(fm.type) : "post"}${fm.tags ? ` · ${esc(fm.tags)}` : ""}</span>
         <h2>${esc(fm.title || c.meta.title)}</h2>
         ${fm.snippet && !/^\[\[/.test(fm.snippet) ? `<p class="muted">${esc(fm.snippet)}</p>` : ""}
+        <div class="bm-date">
+          <label for="bm-date">Date on the post</label>
+          <input class="in" type="date" id="bm-date" value="${esc(c.date || fm.date || "")}" max="${today()}">
+          <button type="button" class="btn ghost sm" id="bm-today">Today</button>
+          <span class="muted small">Shown on the post and the homepage. It goes live when you publish, whatever the date.</span>
+        </div>
       </header>
       ${!S.ready ? `<div class="dr-setup"><b>One-time setup needed to save from here.</b> Add BLOG_GITHUB_TOKEN in Supabase (Edge Functions, then Secrets): a GitHub token for techbydave/techbydave with Contents and Actions set to “Read and write”. Until then, use <a href="${gh}" target="_blank" rel="noopener">Edit on GitHub</a>.</div>` : ""}
       ${hasVerdict ? `<section class="bm-box">
@@ -401,6 +410,7 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
       md = insertPhoto(md, ph.where, `![${(ph.alt || frontmatter(c.md).title || "Photo").replace(/[\[\]]/g, "")}](../images/${ph.name})`);
     }
     if (cover) md = setFrontmatter(md, "image", cover.name);
+    if (c.date && /^\d{4}-\d{2}-\d{2}$/.test(c.date) && c.date !== frontmatter(md).date) md = setFrontmatter(md, "date", c.date);
     if (c.verdict && !c.list.some((p) => p.kind === "verdict")) md = setFrontmatter(md, "verdict", c.verdict);
     const vline = (c.saved.__vline ?? c.vline).trim();
     if (vline && vline !== c.vline) md = setFrontmatter(md, "verdict_line", vline);
@@ -435,12 +445,12 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
       }
       // What's saved is now part of the draft: clear the local copies.
       for (const p of c.list) if ((c.saved[keyOf(p)] ?? "").trim()) delete c.saved[keyOf(p)];
-      delete c.saved.__vline;
+      delete c.saved.__vline; delete c.saved.__date;
       lsSet(`tbd-bm:${c.file}`, Object.keys(c.saved).length ? c.saved : null);
       c.photos.forEach((ph) => URL.revokeObjectURL(ph.url));
       c.md = md; c.list = placeholders(md); c.photos = []; c.cover = null; c.noPhoto = false;
       c.vline = frontmatter(md).verdict_line || c.vline;
-      c.meta.todo = c.list.length; c.meta.verdict = c.verdict || c.meta.verdict;
+      c.meta.todo = c.list.length; c.meta.verdict = c.verdict || c.meta.verdict; c.meta.date = frontmatter(md).date || c.meta.date;
       if (andPublish) {
         btn.textContent = "Publishing…";
         if (!demo) await api("publish");
@@ -458,6 +468,7 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
     const urls = Object.fromEntries(c.photos.map((ph) => [ph.name, ph.url]));
     const md = compose(); const fm = frontmatter(md);
     dlg.innerHTML = `<div class="sheet-head"><h2>${esc(fm.title)}</h2><button class="icon-btn" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <p class="muted small">${esc(fm.date || "")}</p>
       ${fm.verdict && VERDICTS.includes(fm.verdict.toUpperCase()) ? `<p><span class="bm-v v-${fm.verdict.toLowerCase()}">${esc(fm.verdict.toUpperCase())}</span> ${esc(fm.verdict_line || "")}</p>` : ""}
       <article class="bm-article">${mdToHtml(md, urls)}</article>`;
     dlg.showModal();
@@ -476,6 +487,12 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
       if (!c.cover) c.cover = id;
     }
     keepScroll(drawEditor);
+  }
+
+  function setDate(v) {
+    const c = S.cur; if (!c || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
+    if (v > today()) { toast("Pick today or an earlier day. Posts go live when you publish.", true); const d = $("#bm-date"); if (d) d.value = c.date; return; }
+    c.date = v; c.saved.__date = v; lsSet(`tbd-bm:${c.file}`, c.saved);
   }
 
   const keepScroll = (fn) => { const y = window.scrollY; fn(); window.scrollTo(0, y); };
@@ -501,6 +518,7 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
     const fx = t.closest("[data-fix]"); if (fx) { applyFix(+fx.dataset.fix, fx.dataset.id, +fx.dataset.k); return; }
     const ig = t.closest("[data-ignore]");
     if (ig && S.cur) { const i = +ig.dataset.ignore, st = S.cur.wc[i]; const x = st?.issues?.find((y) => y.id === ig.dataset.id); if (x) { st.ignored.add(keyFor(x)); check(i); } return; }
+    if (t.closest("#bm-today")) { const d = $("#bm-date"); if (d) d.value = today(); setDate(today()); return; }
     if (t.closest("#bm-preview")) { preview(); return; }
     if (t.closest("#bm-save")) { save(false); return; }
     if (t.closest("#bm-publish")) { save(true); return; }
@@ -517,6 +535,7 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
       progress();
     }
     if (t.id === "bm-vline") { c.saved.__vline = t.value; lsSet(`tbd-bm:${c.file}`, c.saved); }
+    if (t.id === "bm-date") setDate(t.value);
     if (t.dataset.alt) { const ph = c.photos.find((p) => p.id === t.dataset.alt); if (ph) ph.alt = t.value; }
   });
   root.addEventListener("scroll", (e) => { const ta = e.target; if (ta.classList?.contains("wc-ta")) { const b = root.querySelector(`[data-back="${ta.dataset.i}"]`); if (b) b.scrollTop = ta.scrollTop; } }, true);
@@ -560,6 +579,10 @@ export const BLOGMAKER_CSS = `
 .bm-empty{padding:40px 10px;text-align:center}
 .bm-head h2{margin:4px 0 6px;font-size:1.5rem;line-height:1.2}
 .bm-head p{margin:0}
+.bm-date{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:12px}
+.bm-date label{font-weight:700;font-size:.9rem}
+.bm-date .in{width:auto}
+.bm-date .muted{flex-basis:100%}
 .bm-box{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
 .bm-box-head{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin-bottom:10px}
 .bm-box-head h3{margin:0;font-size:1.05rem}
