@@ -1,4 +1,4 @@
-@font-face { font-family: "Archivo Expanded"; src: url("fonts/archivo-expanded.woff") format("woff"); font-weight: 500 900; font-display: swap; }
+@font-face { font-family: Fraunces; src: url("fonts/fraunces.woff") format("woff"); font-weight: 500 800; font-display: swap; }
 @font-face { font-family: Geist; src: url("fonts/geist.woff") format("woff"); font-weight: 100 900; font-display: swap; }
 /* TechByDave Dashboard
    Layout: fixed sidebar + scrolling main column; mobile swaps the sidebar for a bottom tab bar.
@@ -16,7 +16,7 @@
   --glow-a: rgba(223, 226, 232, .09); --glow-b: rgba(42, 58, 104, .35); --glow-c: rgba(28, 42, 82, .25);
   --shadow: 0 24px 60px -24px rgba(0, 0, 0, .65);
   --blur: saturate(140%) blur(18px);
-  --display: "Archivo Expanded", "Arial Black", system-ui, sans-serif;
+  --display: Fraunces, Georgia, "Times New Roman", serif;
   --body: Geist, system-ui, -apple-system, "Segoe UI", sans-serif;
   --r: 20px; --r-sm: 13px;
   color-scheme: dark;
@@ -1160,7 +1160,7 @@ body:not(.is-overview) .focus-btn { display: none; }
   --glow-a: transparent; --glow-b: transparent; --glow-c: transparent;
   --shadow: 0 18px 40px -26px rgba(10, 17, 36, .3);
   --blur: none;
-  --display: "Archivo Expanded", "Arial Black", system-ui, sans-serif;
+  --display: Fraunces, Georgia, "Times New Roman", serif;
   --body: Geist, system-ui, -apple-system, "Segoe UI", sans-serif;
   --r: 22px; --r-sm: 14px;
   color-scheme: light;
@@ -1389,12 +1389,12 @@ body:not(.is-overview) .focus-btn { display: none; }
 :root[data-look="flux"] .is-overview .top::after { right: 300px; width: 150px; height: 150px; transform: translateY(-50%); opacity: .95; filter: none; }
 @media (max-width: 860px) { :root[data-look="flux"] .is-overview .top::after { right: -10px; top: 24%; width: 110px; height: 110px; opacity: .16; } }
 
-/* Fonts (Dec 2026): Archivo Expanded headings, Geist everywhere else */
-h1, h2, h3 { letter-spacing: -.025em; font-weight: 700; }
+/* Fonts (Dec 2026): Fraunces headings and big numbers, Geist everywhere else (a dashboard is for scanning, not long reading) */
+h1, h2, h3 { letter-spacing: -.015em; font-weight: 620; }
 .nav a, .btn, .seg button, .chip, .pill, input, select, textarea, button { font-family: var(--body); }
 
 /* No logo mark (Dec 2026): the TechByDave name is the logo */
-.brand { font-family: var(--display) !important; font-weight: 800; letter-spacing: -.025em; }
+.brand { font-family: var(--display) !important; font-weight: 650; letter-spacing: -.015em; }
 :root[data-look="flux"] .is-overview .top::after { display: none; }
 :root[data-look="flux"] .side > .brand { font-size: 0 !important; }
-:root[data-look="flux"] .side > .brand::before { content: "tbd"; font: 800 13px/1 var(--display); letter-spacing: -.02em; color: #eceef2; }
+:root[data-look="flux"] .side > .brand::before { content: "tbd"; font: 650 15px/1 var(--display); letter-spacing: -.02em; color: #eceef2; }
