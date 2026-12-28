@@ -34,7 +34,9 @@ export function parsePost(html, url) {
   const verdict = VERDICT[vRaw] ? vRaw : "";
   const vline = clean(doc.querySelector(".verdict .v-line")?.textContent);
   const heroImg = doc.querySelector(".post-hero img");
-  const image = abs(heroImg?.getAttribute("src") || doc.querySelector('meta[property="og:image"]')?.getAttribute("content") || "");
+  // data-photo is the plain photo behind the site's branded cover; the og:image card has text on it, so skip that.
+  const og = doc.querySelector('meta[property="og:image"]')?.getAttribute("content") || "";
+  const image = abs(heroImg?.getAttribute("data-photo") || heroImg?.getAttribute("src") || (/\/_c\/[^/]*-share\.jpg$/.test(og) ? "" : og));
   const body = doc.querySelector(".post-body");
   const sections = []; let cur = null; let take = "";
   for (const el of body ? [...body.children] : []) {
