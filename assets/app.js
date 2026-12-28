@@ -1174,6 +1174,19 @@ function route() {
   $("#range").hidden = !["overview", "search"].includes(state.view);
   renderAll();
 }
+// The sidebar opens (names and headings) or collapses to the icon rail, like Buffer's. Ctrl+[ toggles it.
+function setSide(open, save = true) {
+  document.documentElement.dataset.side = open ? "open" : "closed";
+  const b = document.querySelector("[data-side-toggle]");
+  if (b) { b.setAttribute("aria-expanded", String(open)); b.querySelector("span").textContent = open ? "Collapse" : "Open menu"; }
+  if (save) lsSet("tbd-side", open ? "open" : "closed");
+}
+setSide((lsGet("tbd-side") ?? "open") === "open", false);
+document.querySelector("[data-side-toggle]")?.addEventListener("click", () => setSide(document.documentElement.dataset.side !== "open"));
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "[" && !e.altKey) { e.preventDefault(); setSide(document.documentElement.dataset.side !== "open"); }
+});
+
 // The Brass look shows the menu as icons only, so each link and button gets its name as a tooltip.
 document.querySelectorAll(".nav a, .side-foot > .btn").forEach((a) => { a.title = a.textContent.trim().replace(/\d+$/, "").trim(); });
 document.querySelectorAll(".side-search").forEach((b) => { b.title = "Search (Ctrl K)"; });
