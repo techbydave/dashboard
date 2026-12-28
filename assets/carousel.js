@@ -91,6 +91,13 @@ const CSS = `
 .cz-edit textarea{min-height:110px}
 .cz-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .cz-cap{min-height:150px;font:14px/1.5 var(--body)}
+.cz-wrap label.cz-row{display:inline-flex;flex-wrap:nowrap;gap:8px;grid-template-columns:none}
+.cz-wrap .cz-row input[type=radio],.cz-wrap .cz-row input[type=checkbox]{width:auto;height:auto;margin:0;flex:none}
+.cz-chip{min-width:40px;height:36px;border-radius:10px;border:1px solid var(--line,#d4d8e0);background:transparent;color:inherit;font:600 14px/1 var(--body);cursor:pointer}
+.cz-chip[aria-pressed="true"]{background:var(--beacon,#38bdf8);border-color:var(--beacon,#38bdf8);color:var(--on-beacon,#0a1124)}
+.cz-res{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.cz-st{font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;background:rgba(127,127,127,.15)}
+.cz-st-published,.cz-st-scheduled{background:rgba(47,191,113,.18);color:#1f8a52}.cz-st-failed{background:rgba(239,90,90,.16);color:#c43d3d}
 .cz-stage{position:fixed;left:-99999px;top:0;width:${W}px;height:${H}px;pointer-events:none}
 .cz{position:relative;width:${W}px;height:${H}px;overflow:hidden;font-family:"Plus Jakarta Sans",system-ui,sans-serif;color:#eceef2;background:#0a1124;box-sizing:border-box}
 .cz *{box-sizing:border-box;margin:0;text-align:left}
@@ -349,10 +356,34 @@ function save(blob, name) { const a = document.createElement("a"); a.href = URL.
 const slug = (s) => clean(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "carousel";
 
 // ---------- the page ----------
-export function createCarousel({ root, toast }) {
+
+// ---- posting helpers ----------------------------------------------------------------------------
+const X_MAX = 4;
+const STATUS = { pending: "Sending…", publishing: "Posting…", processing: "Posting…", published: "Posted", scheduled: "Scheduled", partial: "Partly posted", failed: "Failed" };
+// X gets four photos: the cover, the first point, the verdict and the last slide.
+export function defaultXPick(slides) {
+  const pick = [0];
+  const add = (i) => { if (i >= 0 && !pick.includes(i) && pick.length < X_MAX) pick.push(i); };
+  add(slides.findIndex((s) => s.type === "point"));
+  add(slides.findIndex((s) => s.type === "verdict"));
+  add(slides.length - 1);
+  for (let i = 1; pick.length < Math.min(X_MAX, slides.length); i++) add(i);
+  return pick.sort((a, b) => a - b);
+}
+// Short X text without a link: X bills a post that has a link at about 13 times the normal rate.
+export function xCaptionFor(post) {
+  const v = VERDICT[post.verdict];
+  const lines = [post.title, v ? `My verdict: ${v.word}.${post.vline ? " " + post.vline : ""}` : post.vline, "Full verdict on my site, link in bio.", "#techbydave"];
+  let out = lines.filter(Boolean).join("\n\n");
+  if ([...out].length > 280 && v) out = [post.title, `My verdict: ${v.word}.`, "Full verdict on my site, link in bio.", "#techbydave"].join("\n\n");
+  return [...out].slice(0, 280).join("");
+}
+const defaultTime = () => { const d = new Date(Date.now() + 60 * 60_000); d.setMinutes(0, 0, 0); return new Date(+d - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
+
+export function createCarousel({ root, toast, demo = false, api = null, supabaseUrl = "", anonKey = "", getToken = null }) {
   addCss();
   let saved = "spotlight"; try { saved = localStorage.getItem("tbd-carousel-tpl") || saved; } catch { /* private mode */ }
-  const S = { posts: [], post: null, slides: [], sel: 0, caption: "", busy: false, tpl: TEMPLATES.some((t) => t.id === saved) ? saved : "spotlight" };
+  const S = { posts: [], post: null, slides: [], sel: 0, caption: "", xCaption: "", xPick: [], to: { instagram: true, twitter: true }, when: "", accounts: null, acctNote: "", results: [], busy: false, tpl: TEMPLATES.some((t) => t.id === saved) ? saved : "spotlight" };
 
   root.innerHTML = `<div class="cz-wrap">
     <div class="panel"><div class="panel-head"><h2>Make a carousel from a post</h2></div>
@@ -381,7 +412,8 @@ export function createCarousel({ root, toast }) {
       if (!S.post.title) throw new Error("Couldn't read that post.");
       const meta = S.posts.find((p) => url.endsWith("/" + p.u));
       S.caption = captionFor(S.post, meta?.k ?? "");
-      S.slides = slidesFor(S.post); S.sel = 0;
+      S.slides = slidesFor(S.post); S.sel = 0; S.results = [];
+      S.xCaption = xCaptionFor(S.post); S.xPick = defaultXPick(S.slides);
       draw();
     } catch (err) { toast(err.message || "Couldn't read that post.", true); }
     finally { btn.disabled = false; btn.textContent = "Make carousel"; }
@@ -394,6 +426,8 @@ export function createCarousel({ root, toast }) {
     scaleAll(); fitAll(grid);
     new ResizeObserver(scaleAll).observe(grid);
     grid.onclick = (e) => { const b = e.target.closest(".cz-thumb"); if (!b) return; S.sel = +b.dataset.i; thumbs(); editor(); };
+    S.xPick = S.xPick.filter((i) => i < S.slides.length); if (!S.xPick.length) S.xPick = defaultXPick(S.slides);
+    if ($("#cz-post") && !S.busy) xPicker();
   }
 
   function editor() {
@@ -442,7 +476,8 @@ export function createCarousel({ root, toast }) {
           <div class="cz-row"><button class="btn primary" type="button" id="cz-png">Images (.zip)</button><button class="btn ghost" type="button" id="cz-pdf">PDF for LinkedIn</button></div>
           <p class="muted small" style="margin:10px 0 0">Instagram and TikTok take the images. LinkedIn shows a PDF as a swipeable document.</p></div>
         <div class="panel"><div class="panel-head"><h2>Caption</h2><button class="btn ghost sm" type="button" id="cz-copy">Copy</button></div>
-          <textarea class="in cz-cap" id="cz-cap" aria-label="Caption">${esc(S.caption)}</textarea></div></div></div>`;
+          <textarea class="in cz-cap" id="cz-cap" aria-label="Caption">${esc(S.caption)}</textarea></div>
+        <div class="panel" id="cz-post"></div></div></div>`;
     if (window.matchMedia("(max-width: 900px)").matches) $("#cz-body > div").style.gridTemplateColumns = "minmax(0,1fr)";
     $("#cz-body .cz-tpls").onclick = (e) => { const b = e.target.closest("[data-tpl]"); if (!b) return; S.tpl = b.dataset.tpl; try { localStorage.setItem("tbd-carousel-tpl", S.tpl); } catch { /* private mode */ } $("#cz-body .cz-tpls").querySelectorAll("[data-tpl]").forEach((x) => x.setAttribute("aria-checked", String(x.dataset.tpl === S.tpl))); thumbs(); };
     $("#cz-cap").oninput = (e) => { S.caption = e.target.value; };
@@ -454,7 +489,7 @@ export function createCarousel({ root, toast }) {
       imgs.forEach((b, i) => { if (i) pdf.addPage([W, H], "portrait"); pdf.addImage(b.url, "JPEG", 0, 0, W, H); });
       save(pdf.output("blob"), `${slug(S.post.title)}-carousel.pdf`);
     });
-    thumbs(); editor();
+    thumbs(); editor(); postPanel();
   }
 
   async function render() {
@@ -478,6 +513,156 @@ export function createCarousel({ root, toast }) {
     try { await after(await render()); toast("Carousel downloaded."); }
     catch (err) { toast(err.message || "Couldn't make the files.", true); }
     finally { S.busy = false; btn.disabled = false; btn.textContent = label; }
+  }
+
+  // ---- posting to Instagram and X through Zernio (the social-post Edge Function) ----------------
+  async function loadAccounts() {
+    if (S.accounts) return;
+    if (demo) { S.accounts = [{ id: "demo-ig", platform: "instagram", username: "techby_dave" }, { id: "demo-x", platform: "twitter", username: "Techby_dave" }]; return; }
+    if (!api) { S.accounts = []; S.acctNote = "Posting isn't hooked up on this page."; return; }
+    try {
+      const r = await api("accounts");
+      const all = r.accounts ?? [];
+      S.accounts = all.filter((a) => (a.platform === "instagram" || a.platform === "twitter") && !a.direct && !a.manual);
+      const notes = [];
+      if (!S.accounts.some((a) => a.platform === "instagram"))
+        notes.push(all.some((a) => a.platform === "instagram") ? "Instagram is connected straight to Meta, which only takes single photos. Connect Instagram in Zernio to post carousels." : "Instagram isn't connected in Zernio yet.");
+      if (!S.accounts.some((a) => a.platform === "twitter")) notes.push("X isn't connected in Zernio yet.");
+      S.acctNote = notes.join(" ");
+    } catch (err) { S.accounts = []; S.acctNote = err.message || "Couldn't load your accounts."; }
+  }
+
+  function xPicker() {
+    const box = $("#cz-xpick"); if (!box) return;
+    box.innerHTML = S.slides.map((_, i) => `<button type="button" class="cz-chip" data-x="${i}" aria-pressed="${S.xPick.includes(i)}">${i + 1}</button>`).join("");
+    box.onclick = (e) => {
+      const b = e.target.closest("[data-x]"); if (!b) return; const i = +b.dataset.x;
+      if (S.xPick.includes(i)) { if (S.xPick.length > 1) S.xPick = S.xPick.filter((x) => x !== i); }
+      else if (S.xPick.length < X_MAX) S.xPick = [...S.xPick, i].sort((a, b) => a - b);
+      else { toast(`X shows up to ${X_MAX} photos. Untick one first.`, true); return; }
+      xPicker();
+    };
+  }
+
+  async function postPanel() {
+    const box = $("#cz-post"); if (!box) return;
+    box.innerHTML = `<div class="panel-head"><h2>Post</h2></div><p class="muted small" style="margin:0">Loading your accounts…</p>`;
+    await loadAccounts();
+    if (!$("#cz-post")) return;
+    const acct = (p) => S.accounts.find((a) => a.platform === p);
+    const ig = acct("instagram"), x = acct("twitter");
+    const min = new Date(Date.now() + 5 * 60_000 - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+    box.innerHTML = `<div class="panel-head"><h2>Post</h2><span class="muted small">via Zernio</span></div>
+      ${S.acctNote ? `<p class="muted small" style="margin:0 0 10px">${esc(S.acctNote)}</p>` : ""}
+      <label class="cz-row"><input type="checkbox" data-to="instagram" ${ig ? "" : "disabled"} ${ig && S.to.instagram ? "checked" : ""}> <b>Instagram</b>${ig ? ` <span class="muted small">@${esc(ig.username)} · all ${S.slides.length} slides, uses the caption above</span>` : ""}</label>
+      <label class="cz-row" style="margin-top:8px"><input type="checkbox" data-to="twitter" ${x ? "" : "disabled"} ${x && S.to.twitter ? "checked" : ""}> <b>X</b>${x ? ` <span class="muted small">@${esc(x.username)}</span>` : ""}</label>
+      ${x ? `<div class="cz-x" ${S.to.twitter ? "" : "hidden"}>
+        <p class="muted small" style="margin:10px 0 6px">Slides on X (up to ${X_MAX})</p><div class="cz-row" id="cz-xpick"></div>
+        <label class="field" style="margin-top:10px"><span>X text <span class="muted small" id="cz-xn"></span></span><textarea class="in" id="cz-xcap" rows="4">${esc(S.xCaption)}</textarea></label></div>` : ""}
+      <div class="cz-row" style="margin-top:12px"><label class="cz-row"><input type="radio" name="cz-when" value="" ${S.when ? "" : "checked"}> Post now</label>
+        <label class="cz-row"><input type="radio" name="cz-when" value="later" ${S.when ? "checked" : ""}> Schedule</label>
+        <input class="in" type="datetime-local" id="cz-at" min="${min}" value="${esc(S.when)}" ${S.when ? "" : "hidden"} style="flex:1 1 200px"></div>
+      <div class="cz-row" style="margin-top:12px"><button class="btn primary" type="button" id="cz-send" ${ig || x ? "" : "disabled"}>${S.when ? "Schedule" : "Post now"}</button></div>
+      <div id="cz-res"></div>`;
+    xPicker(); drawResults();
+    const xn = () => { const n = $("#cz-xn"); if (n) { const len = [...S.xCaption].length; n.textContent = `${len} / 280`; n.style.color = len > 280 ? "#ef5a5a" : ""; } };
+    xn();
+    box.oninput = (e) => {
+      if (e.target.id === "cz-xcap") { S.xCaption = e.target.value; xn(); }
+      if (e.target.id === "cz-at") S.when = e.target.value;
+    };
+    box.onchange = (e) => {
+      const t = e.target;
+      if (t.dataset.to) { S.to[t.dataset.to] = t.checked; if (t.dataset.to === "twitter") box.querySelector(".cz-x")?.toggleAttribute("hidden", !t.checked); }
+      if (t.name === "cz-when") {
+        const later = t.value === "later", at = $("#cz-at");
+        at.hidden = !later; if (later && !at.value) at.value = defaultTime();
+        S.when = later ? at.value : ""; $("#cz-send").textContent = later ? "Schedule" : "Post now";
+      }
+    };
+    $("#cz-send").onclick = send;
+  }
+
+  function drawResults() {
+    const box = $("#cz-res"); if (!box) return;
+    box.innerHTML = S.results.length ? `<ul class="cz-res">${S.results.map((r) => `<li><b>${r.name}</b> <span class="cz-st cz-st-${r.status}">${esc(STATUS[r.status] ?? r.status)}</span>${r.url ? ` <a href="${esc(r.url)}" target="_blank" rel="noopener">Open</a>` : ""}${r.error ? `<br><span class="muted small">${esc(r.error)}</span>` : ""}</li>`).join("")}</ul>` : "";
+  }
+
+  async function uploadJpeg(bytes, name) {
+    const blob = new Blob([bytes], { type: "image/jpeg" });
+    try {
+      const { uploadUrl, publicUrl } = await api("presign", { filename: name, contentType: "image/jpeg", size: blob.size });
+      const r = await fetch(uploadUrl, { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body: blob });
+      if (!r.ok) throw new Error(`Upload failed (${r.status})`);
+      return publicUrl;
+    } catch (err) {
+      // Backup route, same as the Post page: the dashboard's own social-media bucket.
+      if (!supabaseUrl || !getToken) throw err;
+      const path = `${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}-${name}`;
+      const r = await fetch(`${supabaseUrl}/storage/v1/object/social-media/${path}`, {
+        method: "POST", headers: { Authorization: `Bearer ${await getToken()}`, apikey: anonKey, "Content-Type": "image/jpeg", "x-upsert": "false" }, body: blob,
+      });
+      if (!r.ok) throw new Error("The slides didn't upload. Check your connection and try again.");
+      return `${supabaseUrl}/storage/v1/object/public/social-media/${path}`;
+    }
+  }
+
+  async function send() {
+    if (S.busy) return;
+    const ig = S.to.instagram && S.accounts.find((a) => a.platform === "instagram");
+    const x = S.to.twitter && S.accounts.find((a) => a.platform === "twitter");
+    if (!ig && !x) { toast("Tick Instagram or X first.", true); return; }
+    if (x && !S.xCaption.trim()) { toast("Write the X text first.", true); return; }
+    if (x && [...S.xCaption].length > 280) { toast("The X text is over 280 characters.", true); return; }
+    if (ig && S.caption.length > 2200) { toast("The Instagram caption is over 2,200 characters.", true); return; }
+    let when = null;
+    if (S.when) { const t = new Date(S.when); if (Number.isNaN(+t) || +t < Date.now() + 60_000) { toast("Pick a time at least a minute from now.", true); return; } when = t.toISOString(); }
+    const btn = $("#cz-send"); S.busy = true; btn.disabled = true;
+    S.results = [...(ig ? [{ key: "instagram", name: "Instagram", status: "pending" }] : []), ...(x ? [{ key: "twitter", name: "X", status: "pending" }] : [])];
+    drawResults();
+    try {
+      btn.textContent = "Drawing slides…";
+      const imgs = await render();
+      let urls;
+      if (demo) urls = imgs.map((_, i) => `https://example.com/slide-${i + 1}.jpg`);
+      else {
+        const need = new Set([...(ig ? imgs.map((_, i) => i) : []), ...(x ? S.xPick : [])]);
+        urls = [];
+        let done = 0;
+        for (const i of [...need].sort((a, b) => a - b)) {
+          btn.textContent = `Uploading ${++done} of ${need.size}…`;
+          urls[i] = await uploadJpeg(imgs[i].bytes, `${slug(S.post.title)}-${String(i + 1).padStart(2, "0")}.jpg`);
+        }
+      }
+      btn.textContent = when ? "Scheduling…" : "Posting…";
+      const jobs = [];
+      if (ig) jobs.push(["instagram", { targets: [{ platform: "instagram", accountId: ig.id, caption: S.caption }], media: imgs.map((_, i) => ({ url: urls[i], type: "image" })), when, description: S.caption }]);
+      if (x) jobs.push(["twitter", { targets: [{ platform: "twitter", accountId: x.id, caption: S.xCaption.trim() }], media: S.xPick.map((i) => ({ url: urls[i], type: "image" })), when, description: S.xCaption.trim() }]);
+      await Promise.all(jobs.map(async ([key, body]) => {
+        const r = S.results.find((e) => e.key === key);
+        try {
+          const res = demo ? { id: "demo", status: when ? "scheduled" : "published", platforms: [{ status: when ? "scheduled" : "published", url: null }] } : await api("publish", body);
+          apply(r, res);
+          if (!when && res.id && !demo && ["pending", "publishing", "processing"].includes(r.status)) poll(r, res.id);
+        } catch (err) { Object.assign(r, { status: "failed", error: err.message }); }
+        drawResults();
+      }));
+      const ok = S.results.filter((r) => r.status !== "failed").length;
+      toast(ok ? (when ? "Scheduled. It's also in your Post page's scheduled list." : "Sent to Zernio.") : "Nothing went out. See the errors under Post.", !ok);
+    } catch (err) {
+      S.results.forEach((r) => { if (r.status === "pending") Object.assign(r, { status: "failed", error: err.message }); });
+      drawResults(); toast(err.message || "Couldn't post the carousel.", true);
+    } finally { S.busy = false; btn.disabled = false; btn.textContent = S.when ? "Schedule" : "Post now"; }
+  }
+  function apply(r, res) {
+    const p = res.platforms?.[0] ?? {};
+    Object.assign(r, { status: p.status ?? res.status ?? "pending", url: p.url ?? null, error: p.error ?? null, id: res.id });
+  }
+  async function poll(r, id, tries = 0) {
+    if (tries > 20) return;
+    await new Promise((ok) => setTimeout(ok, tries < 5 ? 3000 : 8000));
+    try { apply(r, await api("status", { postId: id })); drawResults(); } catch { /* try again */ }
+    if (["pending", "publishing", "processing"].includes(r.status)) poll(r, id, tries + 1);
   }
 
   return { reset() {} };

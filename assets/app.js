@@ -16,7 +16,7 @@ import { sessionAt, session } from "./learn-plan.js";
 import { logoTile } from "./logos.js";
 import { localChatDb, createChat } from "./chat.js";
 import { createPoster } from "./post.js";
-import { createCarousel } from "./carousel.js?v=2";
+import { createCarousel } from "./carousel.js?v=3";
 import { WC_SOURCE, WC_SITE, WC_LINKS, WC_NUMBERS, WC_STAGES, WC_OFFER, isClientWork, LEAD_STAGES, STAGE_NAME, PRIORITIES, PRIORITY_NAME, PROBLEMS, LOG_ACTIONS,
   leadAlert, focus, pipeline, filterLeads, applyLog, nextLeadStage, logLine, plusDays } from "./webcreator.js";
 
@@ -1218,7 +1218,15 @@ async function renderLearn() {
 let carouselUi = null;
 function renderCarousel() {
   if (carouselUi) return;
-  carouselUi = createCarousel({ root: $("#carousel-root"), toast });
+  const base = (cfg.supabaseUrl || "").replace(/\/$/, ""), endpoint = `${base}/functions/v1/social-post`;
+  const api = async (action, body = {}) => {
+    const res = await fetch(endpoint, { method: "POST", headers: { Authorization: `Bearer ${await store.token()}`, "Content-Type": "application/json" }, body: JSON.stringify({ action, ...body }) });
+    let data = {}; try { data = await res.json(); } catch { /* not JSON */ }
+    if (res.status === 404 && !data.error) throw new Error("The social-post function isn't deployed in Supabase yet.");
+    if (!res.ok) throw new Error(data.error || `Something went wrong (${res.status}).`);
+    return data;
+  };
+  carouselUi = createCarousel({ root: $("#carousel-root"), toast, demo: store.demo, api, supabaseUrl: base, anonKey: cfg.supabaseAnonKey, getToken: () => store.token() });
 }
 
 let notesUi = null, notesDemo = null;
