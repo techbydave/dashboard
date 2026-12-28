@@ -1,3 +1,4 @@
+@font-face { font-family: Literata; src: url("fonts/literata.woff") format("woff"); font-weight: 400 700; font-display: swap; }
 @font-face { font-family: "Plus Jakarta Sans"; src: url("fonts/plus-jakarta-sans.woff") format("woff"); font-weight: 400 800; font-display: swap; }
 /* TechByDave Dashboard
    Layout: fixed sidebar + scrolling main column; mobile swaps the sidebar for a bottom tab bar.
