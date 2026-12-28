@@ -94,6 +94,7 @@ const CSS = `
 .cz-stage{position:fixed;left:-99999px;top:0;width:${W}px;height:${H}px;pointer-events:none}
 .cz{position:relative;width:${W}px;height:${H}px;overflow:hidden;font-family:"Plus Jakarta Sans",system-ui,sans-serif;color:#eceef2;background:#0a1124;box-sizing:border-box}
 .cz *{box-sizing:border-box;margin:0;text-align:left}
+.cz .pic{width:100%;height:100%;background-size:cover;background-position:center;background-repeat:no-repeat}
 .cz ul,.cz li{list-style:none!important;margin:0!important}
 .cz.light{background:#eceef2;color:#0a1124}
 .cz .glow{position:absolute;inset:0;background:radial-gradient(760px 520px at 85% 0%,rgba(42,58,104,.7),transparent 70%)}
@@ -117,7 +118,7 @@ const CSS = `
 .cz .lead{font:500 52px/1.32 Literata,Georgia,serif;color:#dfe2e8}
 .cz.light .lead{color:#1c2337}
 .cz .photo{position:absolute;left:60px;right:60px;top:150px;height:610px;border-radius:44px;overflow:hidden;background:#131d3b}
-.cz .photo img{width:100%;height:100%;object-fit:cover;display:block}
+
 .cz.cover .box{top:800px;bottom:140px;justify-content:flex-start;gap:28px}
 .cz.cover.nophoto .box{top:170px;justify-content:center;gap:44px}
 .cz.cover h2{font-size:76px}
@@ -128,22 +129,80 @@ const CSS = `
 .cz .url{font:800 96px/1 "Plus Jakarta Sans",sans-serif;letter-spacing:-.045em;color:#f4f6f9}
 .cz .q{font:600 170px/.6 Literata,Georgia,serif;color:#2a3a68}
 `;
+const CSS2 = `
+.cz .hl{color:#5cc8ff}
+/* ---- Spotlight: dark, centred, photo card with a glow (like the Bose cover) ---- */
+.cz.t-spot{background:radial-gradient(1000px 560px at 50% -6%,#123067 0%,transparent 70%),#050913;color:#eceef2}
+.t-spot .card{position:absolute;left:88px;right:88px;top:120px;height:600px;border-radius:40px;overflow:hidden;background:linear-gradient(160deg,#f3f5f8,#c9d0dc)}
+
+.t-spot .card .tag{position:absolute;left:28px;top:26px;padding:14px 22px;border-radius:999px;background:#0e1630;color:#fff;font:800 25px/1 "Plus Jakarta Sans",sans-serif;letter-spacing:.14em}
+.t-spot .card .tag em{font-style:normal;color:#ffbf3d}
+.t-spot .beam{position:absolute;left:140px;right:140px;top:680px;height:170px;background:radial-gradient(ellipse at 50% 35%,rgba(40,170,255,.55) 0%,rgba(40,170,255,.18) 38%,rgba(40,170,255,0) 70%)}
+.t-spot .mid{position:absolute;left:70px;right:70px;top:830px;bottom:235px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;text-align:center}
+.t-spot .mid *{text-align:center}
+.t-spot .pill{padding:14px 26px;border-radius:999px;border:2px solid rgba(92,200,255,.55);color:#8fd8ff;font:800 27px/1 "Plus Jakarta Sans",sans-serif;letter-spacing:.16em;background:rgba(92,200,255,.06)}
+.t-spot h2{font:800 84px/1.04 "Plus Jakarta Sans",sans-serif;letter-spacing:-.045em;color:#f4f6f9}
+.t-spot .brand{position:absolute;left:0;right:0;bottom:70px;display:flex;flex-direction:column;align-items:center;gap:22px}
+.t-spot .brand .row{display:flex;align-items:center;gap:26px;font:800 42px/1 "Plus Jakarta Sans",sans-serif;letter-spacing:-.03em;color:#fff}
+.t-spot .brand .row::before,.t-spot .brand .row::after{content:"";width:150px;height:2px;background:rgba(255,255,255,.28)}
+.t-spot .brand .row b{width:16px;height:16px;border-radius:50%;background:#ffbf3d}
+.t-spot .brand .url{font:700 32px/1 "Plus Jakarta Sans",sans-serif;color:#5cc8ff}
+.t-spot .full{position:absolute;left:80px;right:80px;top:130px;bottom:230px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:40px;text-align:center}
+.t-spot .full *{text-align:center}
+.t-spot .tiles{display:grid;gap:22px;width:100%}
+.t-spot .tile{padding:30px 34px;border-radius:30px;background:rgba(255,255,255,.05);border:2px solid rgba(255,255,255,.09);font:600 44px/1.3 "Plus Jakarta Sans",sans-serif;color:#dfe2e8;text-align:left!important}
+.t-spot .num{font:600 26px/1 "Plus Jakarta Sans",sans-serif;color:#8a93a4;position:absolute;right:80px;top:70px;white-space:nowrap}
+.t-spot .big{font:800 220px/.9 "Plus Jakarta Sans",sans-serif;letter-spacing:-.06em}
+.t-spot .glowv{position:absolute;left:60px;right:60px;top:420px;height:520px}
+.t-spot .lead{font:600 46px/1.3 "Plus Jakarta Sans",sans-serif;color:#dfe2e8}
+/* ---- Magazine: white, editorial serif headlines ---- */
+.cz.t-mag{background:#ffffff;color:#0a1124}
+.t-mag .ph{position:absolute;left:0;right:0;top:0;height:760px;overflow:hidden;background:#e6e9ef}
+
+.t-mag .mbox{position:absolute;left:84px;right:84px;top:820px;bottom:150px;display:flex;flex-direction:column;gap:26px}
+.t-mag .kick{font:800 30px/1 "Plus Jakarta Sans",sans-serif;letter-spacing:-.01em}
+.t-mag h2{font:600 80px/1.06 Literata,Georgia,serif;letter-spacing:-.025em;color:#0a1124}
+.t-mag .rule{height:3px;background:#0a1124;width:120px}
+.t-mag .mtop{position:absolute;left:84px;right:84px;top:70px;display:flex;justify-content:space-between;font:800 32px/1 "Plus Jakarta Sans",sans-serif;letter-spacing:-.03em}
+.t-mag .mtop span{font:600 26px/1 "Plus Jakarta Sans",sans-serif;color:#8a93a4;letter-spacing:0}
+.t-mag .mfoot{position:absolute;left:84px;right:84px;bottom:66px;display:flex;justify-content:space-between;font:600 27px/1 "Plus Jakarta Sans",sans-serif;color:#4a5266;border-top:2px solid #e6e9ef;padding-top:26px}
+.t-mag .mbody{position:absolute;left:84px;right:84px;top:200px;bottom:170px;display:flex;flex-direction:column;justify-content:center;gap:40px}
+.t-mag .items{display:grid}
+.t-mag .item{padding:30px 0;border-top:2px solid #e6e9ef;font:400 44px/1.32 Literata,Georgia,serif;color:#1c2337}
+.t-mag .item:last-child{border-bottom:2px solid #e6e9ef}
+.t-mag .vword{font:600 230px/.9 Literata,Georgia,serif;letter-spacing:-.04em}
+.t-mag .lead{font:400 50px/1.32 Literata,Georgia,serif;color:#1c2337}
+/* ---- Bold: full-bleed photo, verdict colour blocks ---- */
+.cz.t-bold{background:#0a1124;color:#fff}
+.t-bold .bg{position:absolute;inset:0}
+
+.t-bold .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,9,19,.15) 0%,rgba(5,9,19,.25) 40%,rgba(5,9,19,.92) 72%,#050913 100%)}
+.t-bold .bbox{position:absolute;left:76px;right:76px;bottom:150px;display:flex;flex-direction:column;gap:30px}
+.t-bold h2{font:800 100px/.98 "Plus Jakarta Sans",sans-serif;letter-spacing:-.05em;color:#fff}
+.t-bold .btop{position:absolute;left:76px;right:76px;top:66px;display:flex;justify-content:space-between;align-items:center;font:800 34px/1 "Plus Jakarta Sans",sans-serif;letter-spacing:-.03em;color:#fff}
+.t-bold .btop span{font:700 26px/1 "Plus Jakarta Sans",sans-serif;padding:12px 18px;border-radius:999px;background:rgba(255,255,255,.14);letter-spacing:0}
+.t-bold .bfoot{position:absolute;left:76px;right:76px;bottom:62px;display:flex;justify-content:space-between;font:700 27px/1 "Plus Jakarta Sans",sans-serif;color:rgba(255,255,255,.75)}
+.t-bold .bmid{position:absolute;left:76px;right:76px;top:170px;bottom:150px;display:flex;flex-direction:column;justify-content:center;gap:44px}
+.t-bold .bar{border-left:14px solid;padding:8px 0 8px 34px;font:700 44px/1.28 "Plus Jakarta Sans",sans-serif;color:#eceef2}
+.t-bold .giant{font:800 128px/.95 "Plus Jakarta Sans",sans-serif;letter-spacing:-.055em}
+.cz.t-bold.vblock .bfoot,.cz.t-bold.vblock .btop{color:inherit}
+`;
 let cssDone = false;
-function addCss() { if (cssDone) return; cssDone = true; const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
+function addCss() { if (cssDone) return; cssDone = true; const s = document.createElement("style"); s.textContent = CSS + CSS2; document.head.appendChild(s); }
 
 function chip(v) {
   const d = VERDICT[v] ?? VERDICT.WAIT;
   return `<div class="chip" style="background:${d.color};color:${d.ink}"><b style="background:${d.ink};opacity:.85"></b>${esc(d.word)}</div>`;
 }
 
-export function slideHTML(s, i, total) {
+function studio(s, i, total) {
   const top = `<div class="top"><div>Tech<i>By</i>Dave</div><span>${i + 1} / ${total}</span></div>`;
   const last = i === total - 1;
   const foot = `<div class="foot"><span>techbydave.com</span>${last ? "" : `<span class="swipe">Swipe &rarr;</span>`}</div>`;
   if (s.type === "cover") {
     const photo = s.photo && s.image;
     return `<div class="cz cover${photo ? "" : " nophoto"}"><div class="glow"></div>${top}
-      ${photo ? `<div class="photo"><img crossorigin="anonymous" src="${esc(s.image)}" alt=""></div>` : ""}
+      ${photo ? `<div class="photo">${pic(s.image)}</div>` : ""}
       <div class="box">${s.verdict ? chip(s.verdict) : ""}<h2 data-fit="${photo ? 290 : 760}">${esc(s.title)}</h2></div>${foot}</div>`;
   }
   if (s.type === "point") {
@@ -161,6 +220,95 @@ export function slideHTML(s, i, total) {
   }
   return `<div class="cz"><div class="glow"></div>${top}<div class="box" style="gap:34px"><p class="label">${esc(s.title || "Read the full verdict")}</p>
     <p class="url" data-fit="200">${esc(s.text || "techbydave.com")}</p><p class="lead" style="color:#a8b0bd">${esc(s.sub || "")}</p></div>${foot}</div>`;
+}
+
+
+// Highlights prices like $199, CA$1,299 or $39.90 in a headline.
+const hl = (t) => esc(t).replace(/((?:CA|US|C)?\$\s?\d[\d,]*(?:\.\d+)?)/g, '<span class="hl">$1</span>');
+const vd = (v) => VERDICT[v] ?? VERDICT.WAIT;
+const pic = (url) => `<div class="pic" style="background-image:url('${esc(String(url).replace(/['()\\]/g, (c) => encodeURIComponent(c)))}')"></div>`;
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
+
+function spotlight(s, i, total) {
+  const last = i === total - 1;
+  const brand = `<div class="brand"><div class="row"><b></b>TechByDave</div><div class="url">${last ? "Link in bio" : "techbydave.com"}</div></div>`;
+  const num = `<span class="num">${i + 1} / ${total}</span>`;
+  if (s.type === "cover") {
+    const photo = s.photo && s.image;
+    return `<div class="cz t-spot">${photo ? `<div class="card">${pic(s.image)}<span class="tag">WORTH IT <em>OR</em> A WASTE?</span></div><div class="beam"></div>` : ""}
+      <div class="mid" style="${photo ? "" : "top:200px"}"><span class="pill">${s.verdict ? "MY VERDICT: " + esc(vd(s.verdict).word.toUpperCase()) : "HONEST REVIEW"}</span><h2 data-fit="${photo ? 250 : 600}" style="${photo ? "" : "font-size:110px"}">${hl(s.title)}</h2></div>${brand}</div>`;
+  }
+  if (s.type === "point") {
+    return `<div class="cz t-spot">${num}<div class="full"><h2 data-fit="230" style="font-size:72px">${hl(s.title)}</h2>
+      <div class="tiles" data-fit="700">${(s.lines ?? []).filter(Boolean).map((l) => `<div class="tile">${hl(l)}</div>`).join("")}</div></div>${brand}</div>`;
+  }
+  if (s.type === "verdict") {
+    const d = vd(s.verdict);
+    return `<div class="cz t-spot">${num}<div class="glowv" style="background:radial-gradient(ellipse at 50% 50%,${rgba(d.color, .32)} 0%,${rgba(d.color, 0)} 65%)"></div><div class="full"><span class="pill">MY VERDICT</span><p class="big" style="color:${d.color}">${esc(d.word)}</p>
+      ${s.text ? `<p class="lead" data-fit="380">${hl(s.text)}</p>` : ""}</div>${brand}</div>`;
+  }
+  if (s.type === "take") {
+    return `<div class="cz t-spot">${num}<div class="full"><span class="pill">${esc((s.title || "My take").toUpperCase())}</span><p class="lead" data-fit="640" style="font-style:italic">&ldquo;${esc(s.text)}&rdquo;</p></div>${brand}</div>`;
+  }
+  return `<div class="cz t-spot">${num}<div class="full"><span class="pill">${esc((s.title || "Read the full verdict").toUpperCase())}</span><h2 style="font-size:104px;color:#5cc8ff">${esc(s.text || "techbydave.com")}</h2><p class="lead" style="color:#a8b0bd">${esc(s.sub || "")}</p></div>${brand}</div>`;
+}
+
+function magazine(s, i, total) {
+  const last = i === total - 1;
+  const top = `<div class="mtop"><div>Tech<span style="color:#8a93a4;font:inherit">By</span>Dave</div><span>${i + 1} / ${total}</span></div>`;
+  const foot = `<div class="mfoot"><span>techbydave.com</span><span style="color:#0a1124">${last ? "Link in bio" : "Swipe &rarr;"}</span></div>`;
+  if (s.type === "cover") {
+    const photo = s.photo && s.image, d = vd(s.verdict);
+    return `<div class="cz t-mag">${photo ? `<div class="ph">${pic(s.image)}</div>` : top}
+      <div class="mbox" style="${photo ? "" : "top:220px;justify-content:center"}">${s.verdict ? `<span class="kick" style="color:${d.color === "#c6ccd6" ? "#4a5266" : d.color}">Verdict: ${esc(d.word)}</span>` : ""}<h2 data-fit="${photo ? 320 : 760}" style="${photo ? "" : "font-size:104px"}">${esc(s.title)}</h2><div class="rule"></div></div>${foot}</div>`;
+  }
+  if (s.type === "point") {
+    return `<div class="cz t-mag">${top}<div class="mbody"><h2 data-fit="260">${esc(s.title)}</h2><div class="items" data-fit="700">${(s.lines ?? []).filter(Boolean).map((l) => `<div class="item">${esc(l)}</div>`).join("")}</div></div>${foot}</div>`;
+  }
+  if (s.type === "verdict") {
+    const d = vd(s.verdict);
+    return `<div class="cz t-mag">${top}<div class="mbody"><span class="kick" style="color:#4a5266">My verdict</span><p class="vword" style="color:${d.color === "#c6ccd6" ? "#2a3a68" : d.color}">${esc(d.word)}</p><div class="rule"></div>
+      ${s.text ? `<p class="lead" data-fit="420">${esc(s.text)}</p>` : ""}</div>${foot}</div>`;
+  }
+  if (s.type === "take") {
+    return `<div class="cz t-mag">${top}<div class="mbody"><span class="kick" style="color:#4a5266">${esc(s.title || "My take")}</span><p class="lead" data-fit="760" style="font-style:italic;font-size:56px">&ldquo;${esc(s.text)}&rdquo;</p></div>${foot}</div>`;
+  }
+  return `<div class="cz t-mag">${top}<div class="mbody"><span class="kick" style="color:#4a5266">${esc(s.title || "Read the full verdict")}</span><h2 style="font-size:110px">${esc(s.text || "techbydave.com")}</h2><div class="rule"></div><p class="lead">${esc(s.sub || "")}</p></div>${foot}</div>`;
+}
+
+function bold(s, i, total) {
+  const last = i === total - 1;
+  const top = `<div class="btop"><div>TechByDave</div><span>${i + 1} / ${total}</span></div>`;
+  const foot = `<div class="bfoot"><span>techbydave.com</span><span>${last ? "Link in bio" : "Swipe &rarr;"}</span></div>`;
+  const d = vd(s.verdict);
+  if (s.type === "cover") {
+    const photo = s.photo && s.image;
+    return `<div class="cz t-bold">${photo ? `<div class="bg">${pic(s.image)}</div><div class="shade"></div>` : ""}${top}
+      <div class="bbox">${s.verdict ? chip(s.verdict) : ""}<h2 data-fit="${photo ? 520 : 900}">${hl(s.title)}</h2></div>${foot}</div>`;
+  }
+  if (s.type === "point") {
+    const accent = ["#5cc8ff", "#2fbf71", "#ffbf3d", "#c6ccd6"][i % 4];
+    return `<div class="cz t-bold">${top}<div class="bmid"><p class="giant" data-fit="300" style="color:${accent}">${esc(s.title)}</p>
+      <div style="display:grid;gap:34px" data-fit="640">${(s.lines ?? []).filter(Boolean).map((l) => `<div class="bar" style="border-color:${accent}">${hl(l)}</div>`).join("")}</div></div>${foot}</div>`;
+  }
+  if (s.type === "verdict") {
+    return `<div class="cz t-bold vblock" style="background:${d.color};color:${d.ink}">${top}<div class="bmid"><p style="font:800 40px/1 'Plus Jakarta Sans',sans-serif">My verdict</p><p class="giant" style="font-size:250px">${esc(d.word)}</p>
+      ${s.text ? `<p data-fit="420" style="font:700 50px/1.25 'Plus Jakarta Sans',sans-serif">${esc(s.text)}</p>` : ""}</div>${foot}</div>`;
+  }
+  if (s.type === "take") {
+    return `<div class="cz t-bold">${top}<div class="bmid"><p class="giant" style="color:#5cc8ff;font-size:110px">${esc(s.title || "My take")}</p><p data-fit="700" style="font:600 52px/1.3 'Plus Jakarta Sans',sans-serif;color:#eceef2">${esc(s.text)}</p></div>${foot}</div>`;
+  }
+  return `<div class="cz t-bold vblock" style="background:#eceef2;color:#0a1124">${top}<div class="bmid"><p style="font:800 40px/1 'Plus Jakarta Sans',sans-serif">${esc(s.title || "Read the full verdict")}</p><p class="giant">${esc(s.text || "techbydave.com")}</p><p style="font:600 44px/1.3 'Plus Jakarta Sans',sans-serif;color:#4a5266">${esc(s.sub || "")}</p></div>${foot}</div>`;
+}
+
+export const TEMPLATES = [
+  { id: "spotlight", name: "Spotlight", note: "Dark, centred, photo card with a glow", render: spotlight },
+  { id: "studio", name: "Studio", note: "Navy covers, light point slides", render: studio },
+  { id: "magazine", name: "Magazine", note: "White, serif headlines, full-width photo", render: magazine },
+  { id: "bold", name: "Bold", note: "Full-bleed photo, big colour blocks", render: bold },
+];
+export function slideHTML(s, i, total, tpl = "spotlight") {
+  return (TEMPLATES.find((t) => t.id === tpl) ?? TEMPLATES[0]).render(s, i, total);
 }
 
 // Shrinks text marked data-fit="maxHeight" until it fits. Works on full-size slides (transforms don't change layout sizes).
@@ -203,7 +351,8 @@ const slug = (s) => clean(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/
 // ---------- the page ----------
 export function createCarousel({ root, toast }) {
   addCss();
-  const S = { posts: [], post: null, slides: [], sel: 0, caption: "", busy: false };
+  let saved = "spotlight"; try { saved = localStorage.getItem("tbd-carousel-tpl") || saved; } catch { /* private mode */ }
+  const S = { posts: [], post: null, slides: [], sel: 0, caption: "", busy: false, tpl: TEMPLATES.some((t) => t.id === saved) ? saved : "spotlight" };
 
   root.innerHTML = `<div class="cz-wrap">
     <div class="panel"><div class="panel-head"><h2>Make a carousel from a post</h2></div>
@@ -240,7 +389,7 @@ export function createCarousel({ root, toast }) {
 
   function thumbs() {
     const grid = $("#cz-grid"); if (!grid) return;
-    grid.innerHTML = S.slides.map((s, i) => `<button type="button" class="cz-thumb" data-i="${i}" aria-pressed="${i === S.sel}" aria-label="Slide ${i + 1}"><div class="cz-scale">${slideHTML(s, i, S.slides.length)}</div></button>`).join("");
+    grid.innerHTML = S.slides.map((s, i) => `<button type="button" class="cz-thumb" data-i="${i}" aria-pressed="${i === S.sel}" aria-label="Slide ${i + 1}"><div class="cz-scale">${slideHTML(s, i, S.slides.length, S.tpl)}</div></button>`).join("");
     const scaleAll = () => grid.querySelectorAll(".cz-thumb").forEach((t) => { t.querySelector(".cz-scale").style.transform = `scale(${t.clientWidth / W})`; });
     scaleAll(); fitAll(grid);
     new ResizeObserver(scaleAll).observe(grid);
@@ -285,7 +434,9 @@ export function createCarousel({ root, toast }) {
 
   function draw() {
     $("#cz-body").innerHTML = `<div class="grid-2" style="display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start">
-      <div class="panel"><div class="panel-head"><h2>${esc(S.post.title)}</h2><span class="muted small">${S.slides.length} slides</span></div><div class="cz-grid" id="cz-grid"></div></div>
+      <div class="panel"><div class="panel-head"><h2>${esc(S.post.title)}</h2><span class="muted small">${S.slides.length} slides</span></div>
+        <div class="seg cz-tpls" role="radiogroup" aria-label="Template" style="margin-bottom:14px;flex-wrap:wrap">${TEMPLATES.map((t) => `<button type="button" role="radio" aria-checked="${t.id === S.tpl}" data-tpl="${t.id}" title="${esc(t.note)}">${esc(t.name)}</button>`).join("")}</div>
+        <div class="cz-grid" id="cz-grid"></div></div>
       <div style="display:grid;gap:16px"><div class="panel cz-edit" id="cz-edit"></div>
         <div class="panel"><div class="panel-head"><h2>Download</h2></div>
           <div class="cz-row"><button class="btn primary" type="button" id="cz-png">Images (.zip)</button><button class="btn ghost" type="button" id="cz-pdf">PDF for LinkedIn</button></div>
@@ -293,6 +444,7 @@ export function createCarousel({ root, toast }) {
         <div class="panel"><div class="panel-head"><h2>Caption</h2><button class="btn ghost sm" type="button" id="cz-copy">Copy</button></div>
           <textarea class="in cz-cap" id="cz-cap" aria-label="Caption">${esc(S.caption)}</textarea></div></div></div>`;
     if (window.matchMedia("(max-width: 900px)").matches) $("#cz-body > div").style.gridTemplateColumns = "minmax(0,1fr)";
+    $("#cz-body .cz-tpls").onclick = (e) => { const b = e.target.closest("[data-tpl]"); if (!b) return; S.tpl = b.dataset.tpl; try { localStorage.setItem("tbd-carousel-tpl", S.tpl); } catch { /* private mode */ } $("#cz-body .cz-tpls").querySelectorAll("[data-tpl]").forEach((x) => x.setAttribute("aria-checked", String(x.dataset.tpl === S.tpl))); thumbs(); };
     $("#cz-cap").oninput = (e) => { S.caption = e.target.value; };
     $("#cz-copy").onclick = async () => { try { await navigator.clipboard.writeText(S.caption); toast("Caption copied."); } catch { toast("Couldn't copy. Select the text and copy it.", true); } };
     $("#cz-png").onclick = () => run($("#cz-png"), async (imgs) => save(zip(imgs.map((b, i) => ({ name: `${slug(S.post.title)}-${String(i + 1).padStart(2, "0")}.jpg`, data: b.bytes }))), `${slug(S.post.title)}-carousel.zip`));
@@ -310,8 +462,8 @@ export function createCarousel({ root, toast }) {
     await document.fonts?.ready;
     const stage = $("#cz-stage"), out = [];
     for (let i = 0; i < S.slides.length; i++) {
-      stage.innerHTML = slideHTML(S.slides[i], i, S.slides.length);
-      await Promise.all([...stage.querySelectorAll("img")].map((im) => im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; })));
+      stage.innerHTML = slideHTML(S.slides[i], i, S.slides.length, S.tpl);
+      await Promise.all([...stage.querySelectorAll(".pic")].map((el) => new Promise((r) => { const m = /url\(['"]?(.*?)['"]?\)/.exec(el.style.backgroundImage); if (!m) return r(); const im = new Image(); im.crossOrigin = "anonymous"; im.onload = im.onerror = r; im.src = m[1]; })));
       fitAll(stage);
       const c = await window.html2canvas(stage.firstElementChild, { width: W, height: H, scale: 1, useCORS: true, backgroundColor: null, logging: false });
       const url = c.toDataURL("image/jpeg", 0.92);
