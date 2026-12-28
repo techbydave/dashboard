@@ -11,6 +11,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const RAW = `https://raw.githubusercontent.com/${REPO}/main`;
 const MAX_PHOTOS = 4; // per save (the Edge Function's limit)
 const VERDICTS = ["BUY", "WAIT", "SKIP"];
+const TRASH = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>`;
 
 // ---- markdown helpers ---------------------------------------------------------------------------
 const FM_RE = /^---\s*\n([\s\S]*?)\n---\s*\n/;
@@ -136,7 +137,7 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
           S.list = await Promise.all(files.map(async (f) => {
             const md = await fetch(`${RAW}/drafts/${encodeURIComponent(f.name)}?t=${Date.now()}`, { cache: "no-store" }).then((r) => r.text()).catch(() => "");
             const fm = frontmatter(md);
-            return { file: f.name, title: fm.title || f.name, date: fm.date || f.name.slice(0, 10), type: (fm.type || "").toLowerCase(),
+            return { file: f.name, sha: f.sha, title: fm.title || f.name, date: fm.date || f.name.slice(0, 10), type: (fm.type || "").toLowerCase(),
               verdict: /^\[\[/.test(fm.verdict || "") ? "" : (fm.verdict || "").toUpperCase(), todo: placeholders(md).length };
           }));
         }
@@ -159,7 +160,7 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
         <button type="button" role="radio" data-f="all" aria-checked="${S.filter === "all"}">All</button>
       </div>
       ${S.err ? `<p class="form-msg">${esc(S.err)}</p>` : ""}
-      ${shown.length ? `<ul class="bm-items">${shown.map((d) => `<li><button type="button" class="bm-item${S.cur?.file === d.file ? " on" : ""}" data-file="${esc(d.file)}">
+      ${shown.length ? `<ul class="bm-items">${shown.map((d) => `<li class="bm-li"><button type="button" class="bm-trash" data-trash="${esc(d.file)}" aria-label="Throw away “${esc(d.title)}”" title="Throw away this draft">${TRASH}</button><button type="button" class="bm-item${S.cur?.file === d.file ? " on" : ""}" data-file="${esc(d.file)}">
           <span class="bm-meta">${esc(d.date)}${d.type ? ` · ${esc(d.type)}` : ""}${d.verdict ? ` <span class="bm-v v-${d.verdict.toLowerCase()}">${d.verdict}</span>` : ""}</span>
           <b>${esc(d.title)}</b>
           <span class="bm-left ${d.todo ? "" : "done"}">${d.todo ? `${d.todo} to fill in` : "Ready to publish"}</span></button></li>`).join("")}</ul>`
@@ -279,6 +280,7 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
       <div class="bm-bar">
         <span class="bm-progress" id="bm-progress"></span>
         <span class="spacer"></span>
+        <button class="btn ghost sm bm-trash-btn" type="button" data-trash="${esc(c.file)}" ${S.ready ? "" : "disabled"}>${TRASH} Throw away</button>
         <a class="btn ghost sm" href="${gh}" target="_blank" rel="noopener">Edit on GitHub</a>
         <button class="btn ghost" type="button" id="bm-preview">Preview</button>
         <button class="btn ghost" type="button" id="bm-save" ${S.ready ? "" : "disabled"}>Save draft</button>
@@ -489,6 +491,42 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
     keepScroll(drawEditor);
   }
 
+  // ---- throwing a draft away ----------------------------------------------------------------------
+  function askDiscard(file) {
+    const d = S.list?.find((x) => x.file === file); if (!d) return;
+    if (!S.ready) { toast("Saving from here isn't set up yet, so drafts can't be thrown away from here.", true); return; }
+    const dlg = $("#bm-confirm");
+    dlg.innerHTML = `<div class="sheet-head"><h2>Throw away this draft?</h2><button class="icon-btn" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <p><b>${esc(d.title)}</b></p>
+      <p class="muted">It comes off your drafts list and won't be published. Anything you typed for it on this device is cleared too. GitHub keeps a copy in the repo's history if you ever need it back.</p>
+      <p class="form-msg" id="bm-discard-msg"></p>
+      <div class="sheet-actions"><span class="spacer"></span><button class="btn ghost" type="button" data-close>Keep it</button>
+        <button class="btn danger" type="button" id="bm-discard-yes" data-file="${esc(file)}">${TRASH} Throw away</button></div>`;
+    dlg.showModal();
+  }
+
+  async function discard(file) {
+    const d = S.list?.find((x) => x.file === file); if (!d) return;
+    const btn = $("#bm-discard-yes"); btn.disabled = true; btn.lastChild.textContent = " Throwing away…";
+    try {
+      // Use the newest version: the open draft's (after saves), else the list's.
+      let sha = S.cur?.file === file && S.cur.sha ? S.cur.sha : d.sha;
+      if (!demo) {
+        if (!sha) sha = (await fetchDraft(file)).sha;
+        await api("discard", { path: `drafts/${file}`, sha });
+      }
+      lsSet(`tbd-bm:${file}`, null);
+      S.list = S.list.filter((x) => x.file !== file);
+      if (S.cur?.file === file) S.cur = null;
+      $("#bm-confirm").close();
+      toast("Draft thrown away.");
+      drawList(); drawEditor();
+    } catch (err) {
+      $("#bm-discard-msg").textContent = /404/.test(err.message) ? "It's already gone from GitHub. Refresh the list." : err.message;
+      btn.disabled = false; btn.lastChild.textContent = " Throw away";
+    }
+  }
+
   function setDate(v) {
     const c = S.cur; if (!c || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
     if (v > today()) { toast("Pick today or an earlier day. Posts go live when you publish.", true); const d = $("#bm-date"); if (d) d.value = c.date; return; }
@@ -499,12 +537,14 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
 
   // ---- page shell and events -------------------------------------------------------------------
   root.innerHTML = `<div class="bm"><aside class="panel bm-side"><div class="panel-head"><h2>Drafts</h2></div><div id="bm-list"></div></aside>
-    <div class="panel bm-main" id="bm-editor"></div></div>`;
+    <div class="panel bm-main" id="bm-editor"></div></div><dialog class="sheet bm-confirm" id="bm-confirm"></dialog>`;
   drawEditor();
 
   root.addEventListener("click", (e) => {
     const t = e.target;
     const f = t.closest("[data-f]"); if (f) { S.filter = f.dataset.f; drawList(); return; }
+    const tr = t.closest("[data-trash]"); if (tr) { askDiscard(tr.dataset.trash); return; }
+    const yes = t.closest("#bm-discard-yes"); if (yes) { discard(yes.dataset.file); return; }
     const it = t.closest(".bm-item"); if (it) { open(it.dataset.file); return; }
     if (t.closest("#bm-refresh")) { loadList(); return; }
     const v = t.closest("[data-v]"); if (v && S.cur) { S.cur.verdict = v.dataset.v; root.querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-checked", String(b === v))); progress(); return; }
@@ -567,6 +607,14 @@ export const BLOGMAKER_CSS = `
 @media (max-width:900px){.bm-side{position:static;max-height:none}}
 .bm-filter{margin-bottom:12px;flex-wrap:wrap}
 .bm-items{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.bm-li{position:relative}
+.bm-li .bm-item{padding-right:44px}
+.bm-trash{position:absolute;top:8px;right:8px;z-index:1;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:9px;background:transparent;color:var(--mute);cursor:pointer;opacity:.55}
+.bm-trash:hover,.bm-trash:focus-visible{opacity:1;color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.bm-trash svg,.bm-trash-btn svg,.bm-confirm .btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+.bm-trash-btn:hover{color:var(--bad)}
+.bm-confirm{max-width:460px;width:calc(100% - 24px)}
+.btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}
 .bm-item{display:grid;gap:4px;width:100%;text-align:left;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer;font:inherit}
 .bm-item:hover{border-color:var(--line-2)}
 .bm-item.on{border-color:var(--beacon);box-shadow:inset 0 0 0 1px var(--beacon)}

@@ -1,6 +1,7 @@
 // Supabase Edge Function: blog-drafts  (powers "Needs you" in the dashboard)
 // Saves Dave's answers into a blog draft (and any photo he adds) in the techbydave/techbydave repo,
-// and can run the "Publish edited drafts" workflow right away instead of waiting for 9:00am.
+// can run the "Publish edited drafts" workflow right away instead of waiting for 9:00am,
+// and can throw away a draft Dave doesn't want to write (the trash button; GitHub keeps it in the history).
 //
 // Secret (Supabase > Edge Functions > Secrets): BLOG_GITHUB_TOKEN, a fine-grained GitHub token for the
 // techbydave/techbydave repo only, with "Contents: Read and write" and "Actions: Read and write".
@@ -102,6 +103,18 @@ export async function handle(req: Request): Promise<Response> {
           body: JSON.stringify({ message: `Fill in draft: ${name} (from the dashboard)`, content: b64(content), sha: body.sha, branch: "main" }),
         });
         return json({ sha: res?.content?.sha ?? null }, 200, h);
+      }
+
+      case "discard": {
+        const path = String(body.path ?? "");
+        if (!DRAFT_PATH.test(path)) throw new HttpError(400, "That isn't a draft file.");
+        if (!/^[0-9a-f]{40}$/.test(String(body.sha ?? ""))) throw new HttpError(400, "Missing the draft's version. Refresh and try again.");
+        const name = path.slice("drafts/".length, -3);
+        await github(`/contents/${path}`, {
+          method: "DELETE",
+          body: JSON.stringify({ message: `Discard draft: ${name} (from the dashboard)`, sha: body.sha, branch: "main" }),
+        });
+        return json({ discarded: path }, 200, h);
       }
 
       case "publish": {
