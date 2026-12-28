@@ -11,6 +11,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const RAW = `https://raw.githubusercontent.com/${REPO}/main`;
 const MAX_PHOTOS = 4; // per save (the Edge Function's limit)
 const VERDICTS = ["BUY", "WAIT", "SKIP"];
+const CLOCK = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>`;
 const TRASH = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>`;
 
 // ---- markdown helpers ---------------------------------------------------------------------------
@@ -23,6 +24,14 @@ export function setFrontmatter(md, key, value) {
   const line = `${key}: ${String(value).replace(/\s+/g, " ").trim()}`;
   const re = new RegExp(`^${key}:.*$`, "m");
   const fm = re.test(m[1]) ? m[1].replace(re, line) : `${m[1]}\n${line}`;
+  return md.replace(FM_RE, `---\n${fm}\n---\n`);
+}
+
+// Removes one "key: value" line from the top section.
+export function dropFrontmatter(md, key) {
+  const m = md.match(FM_RE);
+  if (!m) return md;
+  const fm = m[1].split("\n").filter((l) => !new RegExp(`^${key}:`).test(l)).join("\n");
   return md.replace(FM_RE, `---\n${fm}\n---\n`);
 }
 
@@ -100,6 +109,22 @@ async function jpegBase64(file) {
 
 // Today in Toronto, as YYYY-MM-DD
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+// Scheduling happens in Toronto time, whatever device is used.
+const TZ = "America/Toronto";
+function tzOffset(date) { // minutes ahead of UTC in Toronto at that moment (e.g. -300)
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(date).map((x) => [x.type, x.value]));
+  return Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second) - date.getTime()) / 60000);
+}
+function torontoIso(d, t) { // "2026-12-30", "09:00" -> "2026-12-30T09:00:00-05:00"
+  const guess = new Date(`${d}T${t}:00Z`);
+  let off = tzOffset(guess); off = tzOffset(new Date(guess.getTime() - off * 60000));
+  const sign = off < 0 ? "-" : "+", a = Math.abs(off);
+  return `${d}T${t}:00${sign}${String(Math.floor(a / 60)).padStart(2, "0")}:${String(a % 60).padStart(2, "0")}`;
+}
+const parseWhen = (v) => { const t = v ? new Date(String(v).replace(/^["']|["']$/g, "")) : null; return t && !isNaN(t) ? t : null; };
+const fmtWhen = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(t).replace(/\./g, "");
+const torontoParts = (t) => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(t).map((x) => [x.type, x.value])); return { d: `${p.year}-${p.month}-${p.day}`, t: `${p.hour === "24" ? "00" : p.hour}:${p.minute}` }; };
+const addDays = (d, n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 const keyOf = (p) => `${p.name}|${p.hint.slice(0, 80)}`; // stable until that slot is filled
@@ -138,7 +163,7 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
             const md = await fetch(`${RAW}/drafts/${encodeURIComponent(f.name)}?t=${Date.now()}`, { cache: "no-store" }).then((r) => r.text()).catch(() => "");
             const fm = frontmatter(md);
             return { file: f.name, sha: f.sha, title: fm.title || f.name, date: fm.date || f.name.slice(0, 10), type: (fm.type || "").toLowerCase(),
-              verdict: /^\[\[/.test(fm.verdict || "") ? "" : (fm.verdict || "").toUpperCase(), todo: placeholders(md).length };
+              verdict: /^\[\[/.test(fm.verdict || "") ? "" : (fm.verdict || "").toUpperCase(), todo: placeholders(md).length, schedule: fm.schedule || "" };
           }));
         }
       }
@@ -150,21 +175,23 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
   function drawList() {
     const box = $("#bm-list"); if (!box) return;
     if (!S.list) { box.innerHTML = `<p class="muted small">Loading your drafts from GitHub…</p>`; return; }
-    const todo = S.list.filter((d) => d.todo > 0).length, ready = S.list.length - todo;
-    const shown = S.list.filter((d) => S.filter === "all" || (S.filter === "todo" ? d.todo > 0 : d.todo === 0))
+    const isSched = (d) => !!parseWhen(d.schedule);
+    const todo = S.list.filter((d) => d.todo > 0).length, sched = S.list.filter((d) => d.todo === 0 && isSched(d)).length, ready = S.list.length - todo - sched;
+    const shown = S.list.filter((d) => S.filter === "all" || (S.filter === "todo" ? d.todo > 0 : S.filter === "sched" ? d.todo === 0 && isSched(d) : d.todo === 0 && !isSched(d)))
       .sort((a, b) => b.date.localeCompare(a.date));
     box.innerHTML = `
       <div class="seg bm-filter" role="radiogroup" aria-label="Show">
         <button type="button" role="radio" data-f="todo" aria-checked="${S.filter === "todo"}">To answer · ${todo}</button>
         <button type="button" role="radio" data-f="ready" aria-checked="${S.filter === "ready"}">Ready · ${ready}</button>
+        <button type="button" role="radio" data-f="sched" aria-checked="${S.filter === "sched"}">Scheduled · ${sched}</button>
         <button type="button" role="radio" data-f="all" aria-checked="${S.filter === "all"}">All</button>
       </div>
       ${S.err ? `<p class="form-msg">${esc(S.err)}</p>` : ""}
       ${shown.length ? `<ul class="bm-items">${shown.map((d) => `<li class="bm-li"><button type="button" class="bm-trash" data-trash="${esc(d.file)}" aria-label="Throw away “${esc(d.title)}”" title="Throw away this draft">${TRASH}</button><button type="button" class="bm-item${S.cur?.file === d.file ? " on" : ""}" data-file="${esc(d.file)}">
           <span class="bm-meta">${esc(d.date)}${d.type ? ` · ${esc(d.type)}` : ""}${d.verdict ? ` <span class="bm-v v-${d.verdict.toLowerCase()}">${d.verdict}</span>` : ""}</span>
           <b>${esc(d.title)}</b>
-          <span class="bm-left ${d.todo ? "" : "done"}">${d.todo ? `${d.todo} to fill in` : "Ready to publish"}</span></button></li>`).join("")}</ul>`
-        : `<p class="muted small">${S.filter === "todo" ? "Nothing to answer. New drafts show up here after the daily writer runs." : "Nothing here yet."}</p>`}
+          ${d.todo ? `<span class="bm-left">${d.todo} to fill in</span>` : isSched(d) ? `<span class="bm-left sched">${CLOCK} ${esc(fmtWhen(parseWhen(d.schedule)))}</span>` : `<span class="bm-left done">Ready to publish</span>`}</button></li>`).join("")}</ul>`
+        : `<p class="muted small">${S.filter === "todo" ? "Nothing to answer. New drafts show up here after the daily writer runs." : S.filter === "sched" ? "Nothing scheduled. Open a ready draft and press Schedule." : "Nothing here yet."}</p>`}
       <button class="btn ghost sm" type="button" id="bm-refresh" style="margin-top:10px">Refresh</button>`;
   }
 
@@ -182,6 +209,7 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
       S.cur.vline = /^\[\[/.test(fm.verdict_line || "") ? "" : (fm.verdict_line || "");
       S.cur.saved = lsGet(`tbd-bm:${file}`) || {};
       S.cur.date = S.cur.saved.__date || fm.date || "";
+      S.cur.schedule = parseWhen(fm.schedule) ? String(fm.schedule).replace(/^["']|["']$/g, "") : "";
     } catch (err) { S.cur.error = err.message; }
     S.cur.loading = false;
     drawEditor();
@@ -260,10 +288,12 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
         ${fm.snippet && !/^\[\[/.test(fm.snippet) ? `<p class="muted">${esc(fm.snippet)}</p>` : ""}
         <div class="bm-date">
           <label for="bm-date">Date on the post</label>
-          <input class="in" type="date" id="bm-date" value="${esc(c.date || fm.date || "")}" max="${today()}">
-          <button type="button" class="btn ghost sm" id="bm-today">Today</button>
-          <span class="muted small">Shown on the post and the homepage. It goes live when you publish, whatever the date.</span>
+          <input class="in" type="date" id="bm-date" value="${esc(c.schedule ? c.schedule.slice(0, 10) : (c.date || fm.date || ""))}" ${c.schedule ? "disabled" : `max="${today()}"`}>
+          ${c.schedule ? "" : `<button type="button" class="btn ghost sm" id="bm-today">Today</button>`}
+          <span class="muted small">${c.schedule ? "Set by the schedule: the post is dated the day it goes live." : "Shown on the post and the homepage. It goes live when you publish, whatever the date."}</span>
         </div>
+        ${c.schedule ? `<div class="bm-sched-on">${CLOCK}<div><b>Scheduled for ${esc(fmtWhen(parseWhen(c.schedule)))}</b><span class="muted small">Toronto time. It goes live within about 15 minutes of then.</span></div>
+          <span class="spacer"></span><button type="button" class="btn ghost sm" id="bm-sched-change" ${S.ready ? "" : "disabled"}>Change</button><button type="button" class="btn ghost sm" id="bm-unschedule" ${S.ready ? "" : "disabled"}>Unschedule</button></div>` : ""}
       </header>
       ${!S.ready ? `<div class="dr-setup"><b>One-time setup needed to save from here.</b> Add BLOG_GITHUB_TOKEN in Supabase (Edge Functions, then Secrets): a GitHub token for techbydave/techbydave with Contents and Actions set to “Read and write”. Until then, use <a href="${gh}" target="_blank" rel="noopener">Edit on GitHub</a>.</div>` : ""}
       ${hasVerdict ? `<section class="bm-box">
@@ -274,7 +304,7 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
       ${photosHtml()}
       <section class="bm-box">
         <div class="bm-box-head"><h3>Questions</h3><span class="muted small">${slots.length ? `Answer in your own words. ${slots.length} to go.` : "All answered."}</span></div>
-        ${slots.length ? slots.map(slotHtml).join("") : `<div class="dr-done"><b>✓ Every question is answered.</b> Publish it now, or it goes live at the next 9:00am run.</div>`}
+        ${slots.length ? slots.map(slotHtml).join("") : `<div class="dr-done"><b>✓ Every question is answered.</b> ${c.schedule ? `It goes live ${esc(fmtWhen(parseWhen(c.schedule)))}.` : "Publish it now, schedule it, or it goes live at the next 9:00am run."}</div>`}
       </section>
       <p class="form-msg" role="alert" id="bm-msg"></p>
       <div class="bm-bar">
@@ -284,9 +314,11 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
         <a class="btn ghost sm" href="${gh}" target="_blank" rel="noopener">Edit on GitHub</a>
         <button class="btn ghost" type="button" id="bm-preview">Preview</button>
         <button class="btn ghost" type="button" id="bm-save" ${S.ready ? "" : "disabled"}>Save draft</button>
-        <button class="btn primary" type="button" id="bm-publish" ${S.ready ? "" : "disabled"}>Publish</button>
+        <button class="btn ghost" type="button" id="bm-schedule" ${S.ready ? "" : "disabled"}>${CLOCK} ${c.schedule ? "Reschedule" : "Schedule"}</button>
+        <button class="btn primary" type="button" id="bm-publish" ${S.ready ? "" : "disabled"}>${c.schedule ? "Publish now" : "Publish"}</button>
       </div>
       <dialog class="sheet bm-preview-dlg" id="bm-dlg"></dialog>
+      <dialog class="sheet bm-sched-dlg" id="bm-sched"></dialog>
     </div>`;
     progress();
     c.wc = c.wc || {};
@@ -412,7 +444,8 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
       md = insertPhoto(md, ph.where, `![${(ph.alt || frontmatter(c.md).title || "Photo").replace(/[\[\]]/g, "")}](../images/${ph.name})`);
     }
     if (cover) md = setFrontmatter(md, "image", cover.name);
-    if (c.date && /^\d{4}-\d{2}-\d{2}$/.test(c.date) && c.date !== frontmatter(md).date) md = setFrontmatter(md, "date", c.date);
+    if (c.schedule) { md = setFrontmatter(md, "schedule", c.schedule); md = setFrontmatter(md, "date", c.schedule.slice(0, 10)); }
+    else { md = dropFrontmatter(md, "schedule"); if (c.date && /^\d{4}-\d{2}-\d{2}$/.test(c.date) && c.date !== frontmatter(md).date) md = setFrontmatter(md, "date", c.date); }
     if (c.verdict && !c.list.some((p) => p.kind === "verdict")) md = setFrontmatter(md, "verdict", c.verdict);
     const vline = (c.saved.__vline ?? c.vline).trim();
     if (vline && vline !== c.vline) md = setFrontmatter(md, "verdict_line", vline);
@@ -426,9 +459,11 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
     if (el) el.textContent = left ? `${left} left before it can go live` : "Ready to publish";
     const pub = $("#bm-publish");
     if (pub) { pub.disabled = !S.ready || left > 0 || S.busy; pub.title = left ? "Answer every question (and add or skip the photo) to publish." : ""; }
+    const sch = $("#bm-schedule");
+    if (sch) { sch.disabled = !S.ready || left > 0 || S.busy; sch.title = left ? "Answer every question (and add or skip the photo) to schedule it." : "Pick a day and time for it to go live."; }
   }
 
-  async function save(andPublish) {
+  async function save(andPublish, how = "") {
     const c = S.cur; if (!c || S.busy) return;
     const msg = $("#bm-msg"); msg.textContent = "";
     const md = compose();
@@ -436,7 +471,7 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
     const left = placeholders(md).length;
     if (andPublish && left) { msg.textContent = "Answer every question first."; return; }
     S.busy = true; progress();
-    const btn = $(andPublish ? "#bm-publish" : "#bm-save"); const label = btn.textContent;
+    const btn = how ? ($(how === "unschedule" ? "#bm-unschedule" : "#bm-sched-yes") || $("#bm-schedule")) : $(andPublish ? "#bm-publish" : "#bm-save"); const label = btn.innerHTML;
     btn.textContent = "Saving…"; btn.disabled = true;
     try {
       if (!demo && md !== c.md) {
@@ -458,10 +493,17 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
         if (!demo) await api("publish");
         toast("Publishing now. It'll be on techbydave.com in about 2 minutes.");
         S.list = S.list.filter((d) => d.file !== c.file); S.cur = null;
+      } else if (how === "schedule") {
+        toast(`Scheduled for ${fmtWhen(parseWhen(c.schedule))}.`);
+        c.meta.schedule = c.schedule; $("#bm-sched")?.close();
+      } else if (how === "unschedule") {
+        toast("Unscheduled. It's back to ready to publish."); c.meta.schedule = "";
       } else toast(c.list.length ? `Saved to GitHub. ${c.list.length} left.` : "Saved. It's ready to publish.");
       drawList(); drawEditor();
     } catch (err) {
-      msg.textContent = err.message; btn.textContent = label; btn.disabled = false;
+      msg.textContent = err.message; btn.innerHTML = label; btn.disabled = false;
+      if (how === "schedule") { c.schedule = S.prevSchedule ?? ""; const m2 = $("#bm-sched-msg"); if (m2) m2.textContent = err.message; }
+      if (how === "unschedule") c.schedule = S.prevSchedule ?? c.schedule;
     } finally { S.busy = false; progress(); }
   }
 
@@ -490,6 +532,49 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
     }
     keepScroll(drawEditor);
   }
+
+  // ---- scheduling ---------------------------------------------------------------------------------
+  function askSchedule() {
+    const c = S.cur; if (!c) return;
+    if (placeholders(compose()).length) { toast("Answer every question first.", true); return; }
+    const now = new Date(), cur = parseWhen(c.schedule);
+    const start = cur ? torontoParts(cur) : { d: addDays(today(), 1), t: "09:00" };
+    // Quick picks: tomorrow, and the next Monday, Wednesday and Friday (the blog's posting days), all at 9 AM.
+    const dow = (d) => new Date(`${d}T12:00:00Z`).getUTCDay();
+    const picks = [{ label: "Tomorrow, 9 AM", d: addDays(today(), 1) }];
+    for (let k = 1, seen = 0; k <= 9 && seen < 3; k++) { const d = addDays(today(), k); if ([1, 3, 5].includes(dow(d)) && d !== picks[0].d) { picks.push({ label: "", d }); seen++; } }
+    const dayLabel = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).format(new Date(`${d}T12:00:00Z`)).replace(/\./g, "");
+    for (const p of picks) if (!p.label) p.label = `${dayLabel(p.d)}, 9 AM`;
+    const dlg = $("#bm-sched");
+    dlg.innerHTML = `<div class="sheet-head"><h2>Schedule this post</h2><button class="icon-btn" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <p class="muted">${esc(frontmatter(c.md).title || c.meta.title)}</p>
+      <div class="bm-picks">${picks.map((p) => `<button type="button" class="btn ghost sm" data-pick="${p.d}">${esc(p.label)}</button>`).join("")}</div>
+      <div class="bm-sched-row">
+        <label class="field"><span>Day</span><input class="in" type="date" id="bm-sched-d" value="${start.d}" min="${today()}"></label>
+        <label class="field"><span>Time (Toronto)</span><input class="in" type="time" id="bm-sched-t" value="${start.t}" step="900"></label>
+      </div>
+      <p class="bm-sched-sum" id="bm-sched-sum"></p>
+      <p class="form-msg" id="bm-sched-msg"></p>
+      <div class="sheet-actions"><span class="spacer"></span><button class="btn ghost" type="button" data-close>Cancel</button>
+        <button class="btn primary" type="button" id="bm-sched-yes">${CLOCK} Schedule</button></div>`;
+    dlg.showModal(); schedSummary();
+  }
+  function schedSummary() {
+    const d = $("#bm-sched-d")?.value, t = $("#bm-sched-t")?.value, out = $("#bm-sched-sum"), yes = $("#bm-sched-yes");
+    if (!out) return;
+    const when = d && t ? new Date(torontoIso(d, t)) : null;
+    const ok = when && when.getTime() > Date.now() + 5 * 60000;
+    out.innerHTML = !when ? "Pick a day and a time." : ok ? `Goes live <b>${esc(fmtWhen(when))}</b>, dated ${esc(d)}.` : "Pick a time at least 5 minutes from now.";
+    if (yes) yes.disabled = !ok || S.busy;
+  }
+  function confirmSchedule() {
+    const c = S.cur; if (!c) return;
+    const d = $("#bm-sched-d").value, t = $("#bm-sched-t").value;
+    const iso = torontoIso(d, t);
+    if (new Date(iso).getTime() <= Date.now() + 5 * 60000) { schedSummary(); return; }
+    S.prevSchedule = c.schedule; c.schedule = iso; save(false, "schedule");
+  }
+  function unschedule() { const c = S.cur; if (!c) return; S.prevSchedule = c.schedule; c.schedule = ""; save(false, "unschedule"); }
 
   // ---- throwing a draft away ----------------------------------------------------------------------
   function askDiscard(file) {
@@ -561,7 +646,11 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
     if (t.closest("#bm-today")) { const d = $("#bm-date"); if (d) d.value = today(); setDate(today()); return; }
     if (t.closest("#bm-preview")) { preview(); return; }
     if (t.closest("#bm-save")) { save(false); return; }
-    if (t.closest("#bm-publish")) { save(true); return; }
+    if (t.closest("#bm-publish")) { if (S.cur?.schedule) { S.prevSchedule = S.cur.schedule; S.cur.schedule = ""; } save(true); return; }
+    if (t.closest("#bm-schedule") || t.closest("#bm-sched-change")) { askSchedule(); return; }
+    if (t.closest("#bm-sched-yes")) { confirmSchedule(); return; }
+    if (t.closest("#bm-unschedule")) { unschedule(); return; }
+    const pk = t.closest("[data-pick]"); if (pk) { $("#bm-sched-d").value = pk.dataset.pick; $("#bm-sched-t").value = "09:00"; schedSummary(); return; }
     if (t.closest("[data-close]")) { t.closest("dialog")?.close(); }
   });
   root.addEventListener("input", (e) => {
@@ -576,6 +665,7 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
     }
     if (t.id === "bm-vline") { c.saved.__vline = t.value; lsSet(`tbd-bm:${c.file}`, c.saved); }
     if (t.id === "bm-date") setDate(t.value);
+    if (t.id === "bm-sched-d" || t.id === "bm-sched-t") schedSummary();
     if (t.dataset.alt) { const ph = c.photos.find((p) => p.id === t.dataset.alt); if (ph) ph.alt = t.value; }
   });
   root.addEventListener("scroll", (e) => { const ta = e.target; if (ta.classList?.contains("wc-ta")) { const b = root.querySelector(`[data-back="${ta.dataset.i}"]`); if (b) b.scrollTop = ta.scrollTop; } }, true);
@@ -622,6 +712,14 @@ export const BLOGMAKER_CSS = `
 .bm-meta{font-size:.78rem;color:var(--mute)}
 .bm-left{font-size:.8rem;font-weight:700;color:var(--beacon)}
 .bm-left.done{color:var(--good)}
+.bm-left.sched{color:var(--ink);display:inline-flex;gap:5px;align-items:center}
+.bm-left.sched svg,#bm-schedule svg,#bm-sched-yes svg,.bm-sched-on>svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;vertical-align:-3px;flex:none}
+.bm-sched-on{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2,rgba(127,127,127,.06))}
+.bm-sched-on>div{display:flex;flex-direction:column} .bm-sched-on .spacer{flex:1}
+.bm-sched-dlg{max-width:480px;width:calc(100% - 24px)}
+.bm-picks{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.bm-sched-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bm-sched-sum{margin:10px 0 0}
 .bm-v{display:inline-block;font-size:.7rem;font-weight:800;letter-spacing:.04em;padding:2px 7px;border-radius:99px;background:var(--panel-2)}
 .bm-v.v-buy{color:var(--good)}.bm-v.v-wait{color:var(--beacon)}.bm-v.v-skip{color:var(--bad)}
 .bm-empty{padding:40px 10px;text-align:center}
