@@ -11,7 +11,7 @@
   <link rel="preload" href="assets/fonts/archivo-expanded.woff" as="font" type="font/woff" crossorigin>
   <!-- Pick the theme before the first paint: your saved choice, otherwise your device setting. -->
   <script>try{var L=(JSON.parse(localStorage.getItem('tbd-prefs')||'{}').look)||'flux';if(L==='flux'){document.documentElement.setAttribute('data-look','flux');document.documentElement.setAttribute('data-theme','light');document.querySelector('meta[name=theme-color]').content='#eceef2';throw 0}var t=localStorage.getItem('tbd-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t);document.querySelector('meta[name=theme-color]').content=t==='light'?'#eceef2':'#060b19'}catch(e){}</script>
-  <link rel="stylesheet" href="assets/styles.css?v=20261230">
+  <link rel="stylesheet" href="assets/styles.css?v=20261231">
   <script>try{var P=JSON.parse(localStorage.getItem('tbd-prefs')||'{}');if(P.accent)document.documentElement.dataset.accent=P.accent;if(P.density)document.documentElement.dataset.density=P.density}catch(e){}</script>
   <script src="config.js"></script>
 </head>
@@ -21,7 +21,7 @@
     <section class="login-art" aria-hidden="true">
       <canvas id="login-canvas"></canvas>
       <div class="login-art-copy">
-        <div class="brand"><span class="tbd-mark"><svg role="img" aria-label="TechByDave" viewBox="13 13 67 74"><defs><linearGradient id="lensd1" gradientUnits="userSpaceOnUse" x1="16" y1="16" x2="78" y2="84"><stop offset="0" stop-color="#ffffff"/><stop offset=".28" stop-color="#d9dee6"/><stop offset=".46" stop-color="#f4f6f9"/><stop offset=".72" stop-color="#b3bac7"/><stop offset="1" stop-color="#eef1f5"/></linearGradient></defs><path d="M16 32 L32 16 H36 V84 H22 A6 6 0 0 1 16 78 Z" fill="url(#lensd1)"/><path d="M43 16 A34 34 0 0 1 43 84 L43 66 A16 16 0 0 0 43 34 Z" fill="url(#lensd1)"/><circle cx="46" cy="50" r="7.5" fill="#a8b0bd"/></svg></span><span>Tech<span class="hl">By</span>Dave</span></div>
+        <div class="brand"><span>Tech<span class="hl">By</span>Dave</span></div>
         <h1>Mission control for everything you make.</h1>
         <p>Website traffic, followers, newsletter growth and your content calendar, all in one place.</p>
         <ul class="login-points">
@@ -33,7 +33,7 @@
     </section>
     <section class="login-panel">
       <form class="login-card" id="login-form" novalidate>
-        <div class="brand small"><span class="tbd-mark"><svg role="img" aria-label="TechByDave" viewBox="13 13 67 74"><defs><linearGradient id="lensd2" gradientUnits="userSpaceOnUse" x1="16" y1="16" x2="78" y2="84"><stop offset="0" stop-color="#ffffff"/><stop offset=".28" stop-color="#d9dee6"/><stop offset=".46" stop-color="#f4f6f9"/><stop offset=".72" stop-color="#b3bac7"/><stop offset="1" stop-color="#eef1f5"/></linearGradient></defs><path d="M16 32 L32 16 H36 V84 H22 A6 6 0 0 1 16 78 Z" fill="url(#lensd2)"/><path d="M43 16 A34 34 0 0 1 43 84 L43 66 A16 16 0 0 0 43 34 Z" fill="url(#lensd2)"/><circle cx="46" cy="50" r="7.5" fill="#a8b0bd"/></svg></span><span>Tech<span class="hl">By</span>Dave</span></div>
+        <div class="brand small"><span>Tech<span class="hl">By</span>Dave</span></div>
         <h2>Welcome back</h2>
         <p class="muted">Sign in to your dashboard.</p>
         <label for="email">Email</label>
@@ -52,7 +52,7 @@
         </div>
       </form>
       <form class="login-card" id="reset-form" novalidate hidden>
-        <div class="brand small"><span class="tbd-mark"><svg role="img" aria-label="TechByDave" viewBox="13 13 67 74"><defs><linearGradient id="lensd3" gradientUnits="userSpaceOnUse" x1="16" y1="16" x2="78" y2="84"><stop offset="0" stop-color="#ffffff"/><stop offset=".28" stop-color="#d9dee6"/><stop offset=".46" stop-color="#f4f6f9"/><stop offset=".72" stop-color="#b3bac7"/><stop offset="1" stop-color="#eef1f5"/></linearGradient></defs><path d="M16 32 L32 16 H36 V84 H22 A6 6 0 0 1 16 78 Z" fill="url(#lensd3)"/><path d="M43 16 A34 34 0 0 1 43 84 L43 66 A16 16 0 0 0 43 34 Z" fill="url(#lensd3)"/><circle cx="46" cy="50" r="7.5" fill="#a8b0bd"/></svg></span><span>Tech<span class="hl">By</span>Dave</span></div>
+        <div class="brand small"><span>Tech<span class="hl">By</span>Dave</span></div>
         <h2>Choose a new password</h2>
         <p class="muted">At least 8 characters.</p>
         <label for="new-password">New password</label>
@@ -66,7 +66,7 @@
   <!-- ============ App ============ -->
   <div class="shell" id="app" hidden>
     <aside class="side">
-      <div class="brand"><span class="tbd-mark"><svg role="img" aria-label="TechByDave" viewBox="13 13 67 74"><defs><linearGradient id="lensd4" gradientUnits="userSpaceOnUse" x1="16" y1="16" x2="78" y2="84"><stop offset="0" stop-color="#ffffff"/><stop offset=".28" stop-color="#d9dee6"/><stop offset=".46" stop-color="#f4f6f9"/><stop offset=".72" stop-color="#b3bac7"/><stop offset="1" stop-color="#eef1f5"/></linearGradient></defs><path d="M16 32 L32 16 H36 V84 H22 A6 6 0 0 1 16 78 Z" fill="url(#lensd4)"/><path d="M43 16 A34 34 0 0 1 43 84 L43 66 A16 16 0 0 0 43 34 Z" fill="url(#lensd4)"/><circle cx="46" cy="50" r="7.5" fill="#a8b0bd"/></svg></span><span>Tech<span class="hl">By</span>Dave</span></div>
+      <div class="brand"><span>Tech<span class="hl">By</span>Dave</span></div>
       <nav class="nav" aria-label="Dashboard sections">
         <p class="nav-group">Home</p>
         <a href="#overview" data-view="overview"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Overview</a>

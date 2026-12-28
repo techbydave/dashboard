@@ -1392,3 +1392,9 @@ body:not(.is-overview) .focus-btn { display: none; }
 /* Fonts (Dec 2026): Archivo Expanded headings, Geist everywhere else */
 h1, h2, h3 { letter-spacing: -.025em; font-weight: 700; }
 .nav a, .btn, .seg button, .chip, .pill, input, select, textarea, button { font-family: var(--body); }
+
+/* No logo mark (Dec 2026): the TechByDave name is the logo */
+.brand { font-family: var(--display) !important; font-weight: 800; letter-spacing: -.025em; }
+:root[data-look="flux"] .is-overview .top::after { display: none; }
+:root[data-look="flux"] .side > .brand { font-size: 0 !important; }
+:root[data-look="flux"] .side > .brand::before { content: "tbd"; font: 800 13px/1 var(--display); letter-spacing: -.02em; color: #eceef2; }
