@@ -117,6 +117,19 @@ export async function handle(req: Request): Promise<Response> {
         return json({ discarded: path }, 200, h);
       }
 
+      case "scripts": {
+        // Starts the "Video scripts" job: this week's five, or one for a post.
+        const mode = String(body.mode ?? "week");
+        if (!["week", "recent", "post"].includes(mode)) throw new HttpError(400, "Unknown script type.");
+        const slug = String(body.slug ?? "");
+        if (mode === "post" && !/^[a-z0-9][a-z0-9-]{0,150}$/.test(slug)) throw new HttpError(400, "Pick a post first.");
+        await github(`/actions/workflows/video-scripts.yml/dispatches`, {
+          method: "POST",
+          body: JSON.stringify({ ref: "main", inputs: { mode, slug: mode === "post" ? slug : "", force: body.force ? "true" : "false" } }),
+        });
+        return json({ started: true }, 200, h);
+      }
+
       case "publish": {
         await github(`/actions/workflows/publish-drafts.yml/dispatches`, { method: "POST", body: JSON.stringify({ ref: "main" }) });
         return json({ started: true }, 200, h);
