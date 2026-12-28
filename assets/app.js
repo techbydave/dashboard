@@ -19,7 +19,6 @@ import { createPoster } from "./post.js";
 import { createCarousel } from "./carousel.js?v=7";
 import { createBlogMaker, BLOGMAKER_CSS } from "./blogmaker.js?v=5";
 import { createScripts, SCRIPTS_CSS } from "./scripts.js?v=1";
-import { createVideoEditor, VEDIT_CSS } from "./vedit.js?v=1";
 import { WC_SOURCE, WC_SITE, WC_LINKS, WC_NUMBERS, WC_STAGES, WC_OFFER, isClientWork, LEAD_STAGES, STAGE_NAME, PRIORITIES, PRIORITY_NAME, PROBLEMS, LOG_ACTIONS,
   leadAlert, focus, pipeline, filterLeads, applyLog, nextLeadStage, logLine, plusDays } from "./webcreator.js";
 
@@ -1152,7 +1151,6 @@ const SUBS = {
   carousel: "Paste a blog post link and get carousel slides for Instagram, TikTok and LinkedIn.",
   blog: "Answer the questions in each AI draft, add your photos, and publish to techbydave.com.",
   scripts: "Video scripts for Monday to Friday, plus one for every blog post that goes live.",
-  editor: "Upload a video of yourself: it gets cut, captioned and styled for TikTok, Reels, Shorts, X and YouTube.",
   search: "How people find techbydave.com on Google.",
   calendar: "Everything you've posted, drafted and planned. Drag an idea onto a day to schedule it.",
   ideas: "From a thought to a posted video. Drag a card to the next column as it moves along.",
@@ -1164,7 +1162,7 @@ const SUBS = {
   mail: "Every inbox in one place. Read, reply and send.",
   post: "Write once, then post to every account at once or schedule it.",
 };
-const TITLES = { overview: null, search: "Google Search", calendar: "Content calendar", ideas: "Ideas board", deals: "Brand deals", webcreator: "Brass Awning", notes: "Notes", learn: "Learn to code", ask: "Dave AI", post: "Post to socials", carousel: "Carousel maker", blog: "Blog maker", scripts: "Scripts", editor: "Video editor", mail: "Mail" };
+const TITLES = { overview: null, search: "Google Search", calendar: "Content calendar", ideas: "Ideas board", deals: "Brand deals", webcreator: "Brass Awning", notes: "Notes", learn: "Learn to code", ask: "Dave AI", post: "Post to socials", carousel: "Carousel maker", blog: "Blog maker", scripts: "Scripts", mail: "Mail" };
 function route() {
   const v = (location.hash || "#overview").slice(1);
   state.view = TITLES.hasOwnProperty(v) ? v : "overview";
@@ -1196,7 +1194,7 @@ document.querySelectorAll(".nav a, .side-foot > .btn").forEach((a) => { a.title 
 document.querySelectorAll(".side-search").forEach((b) => { b.title = "Search (Ctrl K)"; });
 // Pages cross-fade when you switch (skipped if you prefer less motion)
 // Pages slide in from the side you're heading to: down the menu slides from the right, up from the left.
-const NAV_ORDER = ["overview", "ask", "mail", "calendar", "ideas", "scripts", "editor", "blog", "post", "carousel", "notes", "search", "deals", "webcreator", "learn"];
+const NAV_ORDER = ["overview", "ask", "mail", "calendar", "ideas", "scripts", "blog", "post", "carousel", "notes", "search", "deals", "webcreator", "learn"];
 window.addEventListener("hashchange", () => {
   const prev = state.view;
   route();
@@ -1220,7 +1218,6 @@ function renderAll() {
   if (state.view === "carousel") renderCarousel();
   if (state.view === "blog") renderBlogMaker();
   if (state.view === "scripts") renderScripts();
-  if (state.view === "editor") renderEditor();
   if (state.view === "mail") renderMail();
 }
 
@@ -1237,20 +1234,13 @@ async function renderLearn() {
   catch (err) { $("#learn-root").innerHTML = `<div class="panel"><p class="muted">${esc(err.message)}</p></div>`; learnUi = null; }
 }
 
-let editorUi = null;
-function renderEditor() {
-  if (editorUi) { editorUi.onShow(); return; }
-  if (!document.getElementById("ve-css")) { const st = document.createElement("style"); st.id = "ve-css"; st.textContent = VEDIT_CSS; document.head.appendChild(st); }
-  editorUi = createVideoEditor({ root: $("#editor-root"), toast });
-}
 let scriptsUi = null, scriptsDemo = null;
 function renderScripts() {
   if (scriptsUi && scriptsDemo === store.demo) return;
   if (!document.getElementById("sc-css")) { const st = document.createElement("style"); st.id = "sc-css"; st.textContent = SCRIPTS_CSS; document.head.appendChild(st); }
   scriptsDemo = store.demo;
   scriptsUi = createScripts({ root: $("#scripts-root"), toast, demo: store.demo,
-    endpoint: `${(cfg.supabaseUrl || "").replace(/\/$/, "")}/functions/v1/blog-drafts`, getToken: () => store.token(),
-    openInEditor: (s) => { try { sessionStorage.setItem("tbd-editor-script", JSON.stringify(s)); } catch { /* private mode */ } location.hash = "#editor"; } });
+    endpoint: `${(cfg.supabaseUrl || "").replace(/\/$/, "")}/functions/v1/blog-drafts`, getToken: () => store.token() });
 }
 let blogUi = null, blogDemo = null;
 function renderBlogMaker() {
