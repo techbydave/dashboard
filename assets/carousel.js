@@ -359,6 +359,7 @@ const slug = (s) => clean(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/
 
 // ---- posting helpers ----------------------------------------------------------------------------
 const X_MAX = 4;
+const IG_MAX = 10; // Instagram's API takes up to 10 photos in a carousel
 const STATUS = { pending: "Sending…", publishing: "Posting…", processing: "Posting…", published: "Posted", scheduled: "Scheduled", partial: "Partly posted", failed: "Failed" };
 // X gets four photos: the cover, the first point, the verdict and the last slide.
 export function defaultXPick(slides) {
@@ -525,9 +526,10 @@ export function createCarousel({ root, toast, demo = false, api = null, bufferAp
     S.accounts = [];
     if (igRes.status === "fulfilled") {
       const all = igRes.value.accounts ?? [];
-      S.accounts.push(...all.filter((a) => a.platform === "instagram" && !a.direct && !a.manual));
-      if (!S.accounts.length)
-        notes.push(all.some((a) => a.platform === "instagram") ? "Instagram is connected straight to Meta, which only takes single photos. Connect Instagram in Zernio to post carousels." : "Instagram isn't connected in Zernio yet.");
+      const igs = all.filter((a) => a.platform === "instagram" && !a.manual);
+      const pick = igs.find((a) => !a.direct) ?? igs[0];
+      if (pick) S.accounts.push(pick);
+      else notes.push(...(igRes.value.warnings ?? []), ...(igRes.value.warnings?.length ? [] : ["Instagram isn't connected yet."]));
     } else notes.push(igRes.reason?.message || "Couldn't load Instagram.");
     if (xRes.status === "fulfilled") {
       S.accounts.push(...(xRes.value.accounts ?? []).map((a) => ({ ...a, via: "buffer" })));
@@ -556,9 +558,9 @@ export function createCarousel({ root, toast, demo = false, api = null, bufferAp
     const acct = (p) => S.accounts.find((a) => a.platform === p);
     const ig = acct("instagram"), x = acct("twitter");
     const min = new Date(Date.now() + 5 * 60_000 - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-    box.innerHTML = `<div class="panel-head"><h2>Post</h2><span class="muted small">Instagram via Zernio, X via Buffer</span></div>
+    box.innerHTML = `<div class="panel-head"><h2>Post</h2><span class="muted small">X via Buffer</span></div>
       ${S.acctNote ? `<p class="muted small" style="margin:0 0 10px">${esc(S.acctNote)}</p>` : ""}
-      <label class="cz-row"><input type="checkbox" data-to="instagram" ${ig ? "" : "disabled"} ${ig && S.to.instagram ? "checked" : ""}> <b>Instagram</b>${ig ? ` <span class="muted small">@${esc(ig.username)} · all ${S.slides.length} slides, uses the caption above</span>` : ""}</label>
+      <label class="cz-row"><input type="checkbox" data-to="instagram" ${ig ? "" : "disabled"} ${ig && S.to.instagram ? "checked" : ""}> <b>Instagram</b>${ig ? ` <span class="muted small">@${esc(ig.username)} · ${S.slides.length > IG_MAX ? `first ${IG_MAX}` : `all ${S.slides.length}`} slides, uses the caption above${ig.direct ? ", posts right away" : ""}</span>` : ""}</label>
       <label class="cz-row" style="margin-top:8px"><input type="checkbox" data-to="twitter" ${x ? "" : "disabled"} ${x && S.to.twitter ? "checked" : ""}> <b>X</b>${x ? ` <span class="muted small">@${esc(x.username)}</span>` : ""}</label>
       ${x ? `<div class="cz-x" ${S.to.twitter ? "" : "hidden"}>
         <p class="muted small" style="margin:10px 0 6px">Slides on X (up to ${X_MAX})</p><div class="cz-row" id="cz-xpick"></div>
@@ -619,6 +621,8 @@ export function createCarousel({ root, toast, demo = false, api = null, bufferAp
     if (x && !S.xCaption.trim()) { toast("Write the X text first.", true); return; }
     if (x && [...S.xCaption].length > 280) { toast("The X text is over 280 characters.", true); return; }
     if (ig && S.caption.length > 2200) { toast("The Instagram caption is over 2,200 characters.", true); return; }
+    if (ig && ig.direct && S.when) { toast("Instagram can only post right away from here. Choose Post now, or untick Instagram.", true); return; }
+    if (ig && S.slides.length < 2) { toast("An Instagram carousel needs at least 2 slides.", true); return; }
     let when = null;
     if (S.when) { const t = new Date(S.when); if (Number.isNaN(+t) || +t < Date.now() + 60_000) { toast("Pick a time at least a minute from now.", true); return; } when = t.toISOString(); }
     const btn = $("#cz-send"); S.busy = true; btn.disabled = true;
@@ -630,7 +634,7 @@ export function createCarousel({ root, toast, demo = false, api = null, bufferAp
       let urls;
       if (demo) urls = imgs.map((_, i) => `https://example.com/slide-${i + 1}.jpg`);
       else {
-        const need = new Set([...(ig ? imgs.map((_, i) => i) : []), ...(x ? S.xPick : [])]);
+        const need = new Set([...(ig ? imgs.slice(0, IG_MAX).map((_, i) => i) : []), ...(x ? S.xPick : [])]);
         urls = [];
         let done = 0;
         for (const i of [...need].sort((a, b) => a - b)) {
@@ -640,24 +644,41 @@ export function createCarousel({ root, toast, demo = false, api = null, bufferAp
       }
       btn.textContent = when ? "Scheduling…" : "Posting…";
       const jobs = [];
-      if (ig) jobs.push(["instagram", { targets: [{ platform: "instagram", accountId: ig.id, caption: S.caption }], media: imgs.map((_, i) => ({ url: urls[i], type: "image" })), when, description: S.caption }]);
+      const igUrls = imgs.slice(0, IG_MAX).map((_, i) => urls[i]);
+      if (ig) jobs.push(["instagram", ig.direct ? { direct: true, mediaUrls: igUrls, caption: S.caption }
+        : { targets: [{ platform: "instagram", accountId: ig.id, caption: S.caption }], media: igUrls.map((url) => ({ url, type: "image" })), when, description: S.caption }]);
       if (x) jobs.push(["twitter", { channelId: x.id, text: S.xCaption.trim(), images: S.xPick.map((i) => urls[i]), when }]);
       await Promise.all(jobs.map(async ([key, body]) => {
         const r = S.results.find((e) => e.key === key);
         const call = key === "twitter" ? bufferApi : api;
         try {
-          const res = demo ? { id: "demo", status: when ? "scheduled" : "published", platforms: [{ status: when ? "scheduled" : "published", url: null }] } : await call("publish", body);
+          const res = demo ? { id: "demo", status: when ? "scheduled" : "published", platforms: [{ status: when ? "scheduled" : "published", url: null }] }
+            : body.direct ? await igDirect(body, r) : await call("publish", body);
           apply(r, res);
-          if (!when && res.id && !demo && ["pending", "publishing", "processing"].includes(r.status)) poll(r, res.id, 0, call);
+          if (!when && res.id && !demo && !body.direct && ["pending", "publishing", "processing"].includes(r.status)) poll(r, res.id, 0, call);
         } catch (err) { Object.assign(r, { status: "failed", error: err.message }); }
         drawResults();
       }));
       const ok = S.results.filter((r) => r.status !== "failed").length;
-      toast(ok ? (when ? "Scheduled. It's also in your Post page's scheduled list." : "Sent to Zernio.") : "Nothing went out. See the errors under Post.", !ok);
+      toast(ok ? (when ? "Scheduled." : "Sent. Check the status under Post.") : "Nothing went out. See the errors under Post.", !ok);
     } catch (err) {
       S.results.forEach((r) => { if (r.status === "pending") Object.assign(r, { status: "failed", error: err.message }); });
       drawResults(); toast(err.message || "Couldn't post the carousel.", true);
     } finally { S.busy = false; btn.disabled = false; btn.textContent = S.when ? "Schedule" : "Post now"; }
+  }
+  // Instagram straight through Meta: make the carousel container, wait until Instagram has it, publish.
+  async function igDirect(body, r) {
+    const { containerId } = await api("ig-carousel", { mediaUrls: body.mediaUrls, caption: body.caption });
+    Object.assign(r, { status: "publishing" }); drawResults();
+    for (let i = 0; i < 40; i++) {
+      const st = await api("ig-status", { containerId });
+      if (st.status === "FINISHED") break;
+      if (st.status === "ERROR" || st.status === "EXPIRED") throw new Error(`Instagram couldn't use the slides${st.detail ? ` (${st.detail})` : ""}.`);
+      if (i === 39) throw new Error("Instagram is taking too long. Check your profile in a few minutes before trying again.");
+      await new Promise((ok) => setTimeout(ok, 3000));
+    }
+    const done = await api("ig-publish", { containerId });
+    return { id: done.id, status: "published", url: done.url ?? null };
   }
   function apply(r, res) {
     const p = res.platforms?.[0] ?? res;

@@ -259,6 +259,17 @@ export async function handle(req: Request): Promise<Response> {
         const data = await ig("POST", `/${igUser()}/media`, params);
         return json({ containerId: data.id }, 200, h);
       }
+      case "ig-carousel": {
+        // A carousel is one container per photo (is_carousel_item), then a parent CAROUSEL container.
+        const urls: string[] = Array.isArray(body.mediaUrls) ? body.mediaUrls.map(String) : [];
+        if (urls.length < 2 || urls.length > 10) throw new HttpError(400, "An Instagram carousel takes 2 to 10 photos.");
+        if (urls.some((u) => !/^https:\/\//.test(u))) throw new HttpError(400, "Bad media item.");
+        const caption = String(body.caption ?? "").slice(0, 2200);
+        const children: string[] = [];
+        for (const image_url of urls) children.push((await ig("POST", `/${igUser()}/media`, { image_url, is_carousel_item: "true" })).id);
+        const data = await ig("POST", `/${igUser()}/media`, { media_type: "CAROUSEL", children: children.join(","), caption });
+        return json({ containerId: data.id }, 200, h);
+      }
       case "ig-status": {
         const data = await ig("GET", `/${id(body.containerId)}`, { fields: "status_code,status" });
         return json({ status: data.status_code ?? "IN_PROGRESS", detail: data.status ?? "" }, 200, h);
