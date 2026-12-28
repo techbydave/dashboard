@@ -93,8 +93,6 @@ const CSS = `
 .cz-cap{min-height:150px;font:14px/1.5 var(--body)}
 .cz-wrap label.cz-row{display:inline-flex;flex-wrap:nowrap;gap:8px;grid-template-columns:none}
 .cz-wrap .cz-row input[type=radio],.cz-wrap .cz-row input[type=checkbox]{width:auto;height:auto;margin:0;flex:none}
-.cz-chip{min-width:40px;height:36px;border-radius:10px;border:1px solid var(--line,#d4d8e0);background:transparent;color:inherit;font:600 14px/1 var(--body);cursor:pointer}
-.cz-chip[aria-pressed="true"]{background:var(--beacon,#38bdf8);border-color:var(--beacon,#38bdf8);color:var(--on-beacon,#0a1124)}
 .cz-res{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
 .cz-st{font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;background:rgba(127,127,127,.15)}
 .cz-st-published,.cz-st-scheduled{background:rgba(47,191,113,.18);color:#1f8a52}.cz-st-failed{background:rgba(239,90,90,.16);color:#c43d3d}
@@ -358,32 +356,13 @@ const slug = (s) => clean(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/
 // ---------- the page ----------
 
 // ---- posting helpers ----------------------------------------------------------------------------
-const X_MAX = 4;
 const STATUS = { pending: "Sending…", publishing: "Posting…", processing: "Posting…", published: "Posted", scheduled: "Scheduled", partial: "Partly posted", failed: "Failed" };
-// X gets four photos: the cover, the first point, the verdict and the last slide.
-export function defaultXPick(slides) {
-  const pick = [0];
-  const add = (i) => { if (i >= 0 && !pick.includes(i) && pick.length < X_MAX) pick.push(i); };
-  add(slides.findIndex((s) => s.type === "point"));
-  add(slides.findIndex((s) => s.type === "verdict"));
-  add(slides.length - 1);
-  for (let i = 1; pick.length < Math.min(X_MAX, slides.length); i++) add(i);
-  return pick.sort((a, b) => a - b);
-}
-// Short X text without a link: X bills a post that has a link at about 13 times the normal rate.
-export function xCaptionFor(post) {
-  const v = VERDICT[post.verdict];
-  const lines = [post.title, v ? `My verdict: ${v.word}.${post.vline ? " " + post.vline : ""}` : post.vline, "Full verdict on my site, link in bio.", "#techbydave"];
-  let out = lines.filter(Boolean).join("\n\n");
-  if ([...out].length > 280 && v) out = [post.title, `My verdict: ${v.word}.`, "Full verdict on my site, link in bio.", "#techbydave"].join("\n\n");
-  return [...out].slice(0, 280).join("");
-}
 const defaultTime = () => { const d = new Date(Date.now() + 60 * 60_000); d.setMinutes(0, 0, 0); return new Date(+d - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
 
 export function createCarousel({ root, toast, demo = false, api = null, supabaseUrl = "", anonKey = "", getToken = null }) {
   addCss();
   let saved = "spotlight"; try { saved = localStorage.getItem("tbd-carousel-tpl") || saved; } catch { /* private mode */ }
-  const S = { posts: [], post: null, slides: [], sel: 0, caption: "", xCaption: "", xPick: [], to: { instagram: true, twitter: true }, when: "", accounts: null, acctNote: "", results: [], busy: false, tpl: TEMPLATES.some((t) => t.id === saved) ? saved : "spotlight" };
+  const S = { posts: [], post: null, slides: [], sel: 0, caption: "", to: { instagram: true }, when: "", accounts: null, acctNote: "", results: [], busy: false, tpl: TEMPLATES.some((t) => t.id === saved) ? saved : "spotlight" };
 
   root.innerHTML = `<div class="cz-wrap">
     <div class="panel"><div class="panel-head"><h2>Make a carousel from a post</h2></div>
@@ -413,7 +392,7 @@ export function createCarousel({ root, toast, demo = false, api = null, supabase
       const meta = S.posts.find((p) => url.endsWith("/" + p.u));
       S.caption = captionFor(S.post, meta?.k ?? "");
       S.slides = slidesFor(S.post); S.sel = 0; S.results = [];
-      S.xCaption = xCaptionFor(S.post); S.xPick = defaultXPick(S.slides);
+      
       draw();
     } catch (err) { toast(err.message || "Couldn't read that post.", true); }
     finally { btn.disabled = false; btn.textContent = "Make carousel"; }
@@ -426,8 +405,6 @@ export function createCarousel({ root, toast, demo = false, api = null, supabase
     scaleAll(); fitAll(grid);
     new ResizeObserver(scaleAll).observe(grid);
     grid.onclick = (e) => { const b = e.target.closest(".cz-thumb"); if (!b) return; S.sel = +b.dataset.i; thumbs(); editor(); };
-    S.xPick = S.xPick.filter((i) => i < S.slides.length); if (!S.xPick.length) S.xPick = defaultXPick(S.slides);
-    if ($("#cz-post") && !S.busy) xPicker();
   }
 
   function editor() {
@@ -518,31 +495,19 @@ export function createCarousel({ root, toast, demo = false, api = null, supabase
   // ---- posting to Instagram and X through Zernio (the social-post Edge Function) ----------------
   async function loadAccounts() {
     if (S.accounts) return;
-    if (demo) { S.accounts = [{ id: "demo-ig", platform: "instagram", username: "techby_dave" }, { id: "demo-x", platform: "twitter", username: "Techby_dave" }]; return; }
+    if (demo) { S.accounts = [{ id: "demo-ig", platform: "instagram", username: "techby_dave" }]; return; }
     if (!api) { S.accounts = []; S.acctNote = "Posting isn't hooked up on this page."; return; }
     try {
       const r = await api("accounts");
       const all = r.accounts ?? [];
-      S.accounts = all.filter((a) => (a.platform === "instagram" || a.platform === "twitter") && !a.direct && !a.manual);
+      S.accounts = all.filter((a) => a.platform === "instagram" && !a.direct && !a.manual);
       const notes = [];
       if (!S.accounts.some((a) => a.platform === "instagram"))
         notes.push(all.some((a) => a.platform === "instagram") ? "Instagram is connected straight to Meta, which only takes single photos. Connect Instagram in Zernio to post carousels." : "Instagram isn't connected in Zernio yet.");
-      if (!S.accounts.some((a) => a.platform === "twitter")) notes.push("X isn't connected in Zernio yet.");
       S.acctNote = notes.join(" ");
     } catch (err) { S.accounts = []; S.acctNote = err.message || "Couldn't load your accounts."; }
   }
 
-  function xPicker() {
-    const box = $("#cz-xpick"); if (!box) return;
-    box.innerHTML = S.slides.map((_, i) => `<button type="button" class="cz-chip" data-x="${i}" aria-pressed="${S.xPick.includes(i)}">${i + 1}</button>`).join("");
-    box.onclick = (e) => {
-      const b = e.target.closest("[data-x]"); if (!b) return; const i = +b.dataset.x;
-      if (S.xPick.includes(i)) { if (S.xPick.length > 1) S.xPick = S.xPick.filter((x) => x !== i); }
-      else if (S.xPick.length < X_MAX) S.xPick = [...S.xPick, i].sort((a, b) => a - b);
-      else { toast(`X shows up to ${X_MAX} photos. Untick one first.`, true); return; }
-      xPicker();
-    };
-  }
 
   async function postPanel() {
     const box = $("#cz-post"); if (!box) return;
@@ -550,30 +515,20 @@ export function createCarousel({ root, toast, demo = false, api = null, supabase
     await loadAccounts();
     if (!$("#cz-post")) return;
     const acct = (p) => S.accounts.find((a) => a.platform === p);
-    const ig = acct("instagram"), x = acct("twitter");
+    const ig = acct("instagram");
     const min = new Date(Date.now() + 5 * 60_000 - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
     box.innerHTML = `<div class="panel-head"><h2>Post</h2><span class="muted small">via Zernio</span></div>
       ${S.acctNote ? `<p class="muted small" style="margin:0 0 10px">${esc(S.acctNote)}</p>` : ""}
-      <label class="cz-row"><input type="checkbox" data-to="instagram" ${ig ? "" : "disabled"} ${ig && S.to.instagram ? "checked" : ""}> <b>Instagram</b>${ig ? ` <span class="muted small">@${esc(ig.username)} · all ${S.slides.length} slides, uses the caption above</span>` : ""}</label>
-      <label class="cz-row" style="margin-top:8px"><input type="checkbox" data-to="twitter" ${x ? "" : "disabled"} ${x && S.to.twitter ? "checked" : ""}> <b>X</b>${x ? ` <span class="muted small">@${esc(x.username)}</span>` : ""}</label>
-      ${x ? `<div class="cz-x" ${S.to.twitter ? "" : "hidden"}>
-        <p class="muted small" style="margin:10px 0 6px">Slides on X (up to ${X_MAX})</p><div class="cz-row" id="cz-xpick"></div>
-        <label class="field" style="margin-top:10px"><span>X text <span class="muted small" id="cz-xn"></span></span><textarea class="in" id="cz-xcap" rows="4">${esc(S.xCaption)}</textarea></label></div>` : ""}
+      ${ig ? `<p class="cz-row" style="margin:0"><b>Instagram</b> <span class="muted small">@${esc(ig.username)} · all ${S.slides.length} slides, uses the caption above</span></p>` : ""}
       <div class="cz-row" style="margin-top:12px"><label class="cz-row"><input type="radio" name="cz-when" value="" ${S.when ? "" : "checked"}> Post now</label>
         <label class="cz-row"><input type="radio" name="cz-when" value="later" ${S.when ? "checked" : ""}> Schedule</label>
         <input class="in" type="datetime-local" id="cz-at" min="${min}" value="${esc(S.when)}" ${S.when ? "" : "hidden"} style="flex:1 1 200px"></div>
-      <div class="cz-row" style="margin-top:12px"><button class="btn primary" type="button" id="cz-send" ${ig || x ? "" : "disabled"}>${S.when ? "Schedule" : "Post now"}</button></div>
+      <div class="cz-row" style="margin-top:12px"><button class="btn primary" type="button" id="cz-send" ${ig ? "" : "disabled"}>${S.when ? "Schedule" : "Post now"}</button></div>
       <div id="cz-res"></div>`;
-    xPicker(); drawResults();
-    const xn = () => { const n = $("#cz-xn"); if (n) { const len = [...S.xCaption].length; n.textContent = `${len} / 280`; n.style.color = len > 280 ? "#ef5a5a" : ""; } };
-    xn();
-    box.oninput = (e) => {
-      if (e.target.id === "cz-xcap") { S.xCaption = e.target.value; xn(); }
-      if (e.target.id === "cz-at") S.when = e.target.value;
-    };
+    drawResults();
+    box.oninput = (e) => { if (e.target.id === "cz-at") S.when = e.target.value; };
     box.onchange = (e) => {
       const t = e.target;
-      if (t.dataset.to) { S.to[t.dataset.to] = t.checked; if (t.dataset.to === "twitter") box.querySelector(".cz-x")?.toggleAttribute("hidden", !t.checked); }
       if (t.name === "cz-when") {
         const later = t.value === "later", at = $("#cz-at");
         at.hidden = !later; if (later && !at.value) at.value = defaultTime();
@@ -609,16 +564,13 @@ export function createCarousel({ root, toast, demo = false, api = null, supabase
 
   async function send() {
     if (S.busy) return;
-    const ig = S.to.instagram && S.accounts.find((a) => a.platform === "instagram");
-    const x = S.to.twitter && S.accounts.find((a) => a.platform === "twitter");
-    if (!ig && !x) { toast("Tick Instagram or X first.", true); return; }
-    if (x && !S.xCaption.trim()) { toast("Write the X text first.", true); return; }
-    if (x && [...S.xCaption].length > 280) { toast("The X text is over 280 characters.", true); return; }
-    if (ig && S.caption.length > 2200) { toast("The Instagram caption is over 2,200 characters.", true); return; }
+    const ig = S.accounts.find((a) => a.platform === "instagram");
+    if (!ig) { toast("Connect Instagram in Zernio first.", true); return; }
+    if (S.caption.length > 2200) { toast("The Instagram caption is over 2,200 characters.", true); return; }
     let when = null;
     if (S.when) { const t = new Date(S.when); if (Number.isNaN(+t) || +t < Date.now() + 60_000) { toast("Pick a time at least a minute from now.", true); return; } when = t.toISOString(); }
     const btn = $("#cz-send"); S.busy = true; btn.disabled = true;
-    S.results = [...(ig ? [{ key: "instagram", name: "Instagram", status: "pending" }] : []), ...(x ? [{ key: "twitter", name: "X", status: "pending" }] : [])];
+    S.results = [{ key: "instagram", name: "Instagram", status: "pending" }];
     drawResults();
     try {
       btn.textContent = "Drawing slides…";
@@ -626,7 +578,7 @@ export function createCarousel({ root, toast, demo = false, api = null, supabase
       let urls;
       if (demo) urls = imgs.map((_, i) => `https://example.com/slide-${i + 1}.jpg`);
       else {
-        const need = new Set([...(ig ? imgs.map((_, i) => i) : []), ...(x ? S.xPick : [])]);
+        const need = new Set(imgs.map((_, i) => i));
         urls = [];
         let done = 0;
         for (const i of [...need].sort((a, b) => a - b)) {
@@ -636,8 +588,7 @@ export function createCarousel({ root, toast, demo = false, api = null, supabase
       }
       btn.textContent = when ? "Scheduling…" : "Posting…";
       const jobs = [];
-      if (ig) jobs.push(["instagram", { targets: [{ platform: "instagram", accountId: ig.id, caption: S.caption }], media: imgs.map((_, i) => ({ url: urls[i], type: "image" })), when, description: S.caption }]);
-      if (x) jobs.push(["twitter", { targets: [{ platform: "twitter", accountId: x.id, caption: S.xCaption.trim() }], media: S.xPick.map((i) => ({ url: urls[i], type: "image" })), when, description: S.xCaption.trim() }]);
+      jobs.push(["instagram", { targets: [{ platform: "instagram", accountId: ig.id, caption: S.caption }], media: imgs.map((_, i) => ({ url: urls[i], type: "image" })), when, description: S.caption }]);
       await Promise.all(jobs.map(async ([key, body]) => {
         const r = S.results.find((e) => e.key === key);
         try {
