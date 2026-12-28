@@ -17,7 +17,7 @@ import { logoTile } from "./logos.js";
 import { localChatDb, createChat } from "./chat.js";
 import { createPoster } from "./post.js";
 import { createCarousel } from "./carousel.js?v=7";
-import { createBlogMaker, BLOGMAKER_CSS } from "./blogmaker.js?v=1";
+import { createBlogMaker, BLOGMAKER_CSS } from "./blogmaker.js?v=3";
 import { WC_SOURCE, WC_SITE, WC_LINKS, WC_NUMBERS, WC_STAGES, WC_OFFER, isClientWork, LEAD_STAGES, STAGE_NAME, PRIORITIES, PRIORITY_NAME, PROBLEMS, LOG_ACTIONS,
   leadAlert, focus, pipeline, filterLeads, applyLog, nextLeadStage, logLine, plusDays } from "./webcreator.js";
 

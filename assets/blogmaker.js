@@ -5,6 +5,7 @@
 import { placeholders, fillDraft, b64ToText, photoName } from "./drafts.js";
 import { fetchDraft, frontmatter, REPO } from "./content.js";
 import { demoDraft } from "./demo.js";
+import { localIssues, ltCheck, ltPaused, mergeIssues, keyFor, readability, writingScore, highlightHtml } from "./writecheck.js?v=2";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const RAW = `https://raw.githubusercontent.com/${REPO}/main`;
@@ -197,15 +198,19 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
     const { what, facts } = splitHint(p.hint);
     const title = p.name === "ANSWER" && q ? q : p.name === "TAKE" ? "My take" : p.label;
     const sub = p.name === "ANSWER" ? "" : q && p.name !== "TAKE" ? `<span class="muted small">Under “${esc(q)}”</span>` : "";
-    const input = p.kind === "line"
+    const line = p.kind === "line";
+    const input = line
       ? `<input class="in" id="${id}" data-i="${p.i}" maxlength="300" value="${esc(val)}" autocomplete="off">`
-      : `<textarea class="in bm-ta" id="${id}" data-i="${p.i}" rows="${p.name === "TAKE" || p.name === "HOOK" ? 4 : 5}" maxlength="6000">${esc(val)}</textarea>`;
-    return `<div class="bm-slot${val.trim() ? " filled" : ""}" data-slot="${p.i}">
-      <div class="bm-q"><label for="${id}">${esc(title)}</label>${sub}</div>
-      ${what ? `<p class="bm-what">${esc(what)}</p>` : ""}
-      ${facts.length ? `<details class="bm-facts"><summary>Facts you can use (${facts.length})</summary><ul>${facts.map((f) => `<li>${esc(f)}</li>`).join("")}</ul></details>` : ""}
-      ${input}
-      <div class="bm-count muted small" data-count="${p.i}">${words(val)} words</div>
+      : `<div class="wc-ed"><div class="wc-back" aria-hidden="true" data-back="${p.i}"></div><textarea class="in bm-ta wc-ta" id="${id}" data-i="${p.i}" rows="${p.name === "TAKE" || p.name === "HOOK" ? 4 : 5}" maxlength="6000" spellcheck="false">${esc(val)}</textarea></div>`;
+    return `<div class="bm-slot${val.trim() ? " filled" : ""}${line ? "" : " has-wc"}" data-slot="${p.i}">
+      <div class="bm-slot-main">
+        <div class="bm-q"><label for="${id}">${esc(title)}</label>${sub}</div>
+        ${what ? `<p class="bm-what">${esc(what)}</p>` : ""}
+        ${facts.length ? `<details class="bm-facts"><summary>Facts you can use (${facts.length})</summary><ul>${facts.map((f) => `<li>${esc(f)}</li>`).join("")}</ul></details>` : ""}
+        ${input}
+        <div class="bm-count muted small" data-count="${p.i}">${words(val)} words</div>
+      </div>
+      ${line ? "" : `<aside class="wc-panel" data-panel="${p.i}" aria-live="polite"></aside>`}
     </div>`;
   }
 
@@ -273,6 +278,105 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
       <dialog class="sheet bm-preview-dlg" id="bm-dlg"></dialog>
     </div>`;
     progress();
+    c.wc = c.wc || {};
+    root.querySelectorAll(".wc-ta").forEach((ta) => { syncBack(ta); autosize(ta); check(+ta.dataset.i, { soon: true }); });
+  }
+
+  // ---- writing check (the Grammarly-style panel) -------------------------------------------------
+  function autosize(ta) { ta.style.height = "auto"; ta.style.height = `${Math.max(ta.scrollHeight + 2, 120)}px`; }
+  // The underline layer sits behind the (transparent) textarea with the exact same box and font.
+  function syncBack(ta) {
+    const back = root.querySelector(`[data-back="${ta.dataset.i}"]`); if (!back) return;
+    const cs = getComputedStyle(ta);
+    for (const k of ["font", "fontSize", "fontFamily", "fontWeight", "lineHeight", "letterSpacing", "wordSpacing", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft",
+      "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth", "borderRadius", "boxSizing", "textIndent", "tabSize"]) back.style[k] = cs[k];
+    back.style.backgroundColor = cs.backgroundColor === "rgba(0, 0, 0, 0)" ? "" : cs.backgroundColor;
+    ta.classList.add("wc-live");
+  }
+
+  function check(i, { soon = false } = {}) {
+    const c = S.cur; if (!c) return;
+    const ta = root.querySelector(`.wc-ta[data-i="${i}"]`); if (!ta) return;
+    const st = c.wc[i] || (c.wc[i] = { lt: null, ltText: "", ignored: new Set(), busy: false, note: "" });
+    const text = ta.value;
+    const local = localIssues(text).map((x) => ({ ...x, _text: text.substr(x.offset, x.length) }));
+    // Keep earlier spelling and grammar results that still match the text where they were found.
+    const lt = (st.lt || []).filter((x) => text.substr(x.offset, x.length) === x._text);
+    st.issues = mergeIssues(lt, local, st.ignored);
+    const back = root.querySelector(`[data-back="${i}"]`);
+    if (back) { back.innerHTML = highlightHtml(text, st.issues); back.scrollTop = ta.scrollTop; }
+    drawPanel(i);
+    clearTimeout(st.timer);
+    if (text.trim().split(/\s+/).length >= 3 && text !== st.ltText) {
+      st.timer = setTimeout(() => runLt(i), soon ? 300 : 1400);
+    }
+  }
+
+  async function runLt(i) {
+    const c = S.cur; const st = c?.wc[i]; const ta = root.querySelector(`.wc-ta[data-i="${i}"]`);
+    if (!st || !ta) return;
+    const text = ta.value;
+    st.busy = true; st.note = ""; drawPanel(i);
+    try {
+      const res = await ltCheck(text);
+      if (S.cur !== c) return;
+      st.lt = res.map((x) => ({ ...x, _text: text.substr(x.offset, x.length) }));
+      st.ltText = text;
+    } catch (err) {
+      st.note = err.message === "paused" || ltPaused() ? "Spelling and grammar checks are resting for a minute (free limit). Clarity tips still work." : "Couldn't reach the spelling checker. Clarity tips still work.";
+    }
+    st.busy = false;
+    if (S.cur === c) check(i);
+  }
+
+  function drawPanel(i) {
+    const panel = root.querySelector(`[data-panel="${i}"]`); const st = S.cur?.wc[i]; const ta = root.querySelector(`.wc-ta[data-i="${i}"]`);
+    if (!panel || !st || !ta) return;
+    const text = ta.value, issues = st.issues || [];
+    const score = writingScore(text, issues), r = readability(text);
+    const corr = issues.filter((x) => x.kind === "correctness").length, clar = issues.length - corr;
+    if (!r || r.words < 4) { panel.innerHTML = `<div class="wc-empty"><b>Writing check</b><span>Start writing and I'll check spelling, grammar and clarity as you go.</span></div>`; return; }
+    const ease = r.ease >= 60 ? "Easy to read" : r.ease >= 45 ? "Fairly easy" : "Hard to read";
+    const tone = score >= 85 ? "good" : score >= 65 ? "ok" : "low";
+    const ctx = (x) => {
+      const a = Math.max(0, x.offset - 28), b = Math.min(text.length, x.offset + x.length + 28);
+      const pre = (a > 0 ? "…" : "") + text.slice(a, x.offset), post = text.slice(x.offset + x.length, b) + (b < text.length ? "…" : "");
+      const fix = x.replacements?.[0];
+      return `${esc(pre)}<s>${esc(text.substr(x.offset, x.length))}</s>${fix != null && x.replacements.length ? `<ins>${esc(fix) || "(cut)"}</ins> ` : ""}${esc(post)}`;
+    };
+    const shown = issues.slice(0, 8);
+    panel.innerHTML = `
+      <div class="wc-top">
+        <div class="wc-score wc-${tone}" style="--p:${score}"><b>${score}</b></div>
+        <div class="wc-sum"><b>Writing score</b>
+          <span><i class="wc-dot wc-correctness"></i>${corr} correctness · <i class="wc-dot wc-clarity"></i>${clar} clarity</span>
+          <span class="muted">${ease} · grade ${r.grade} · ${r.perSentence} words per sentence</span></div>
+      </div>
+      ${st.busy ? `<p class="wc-note muted">Checking spelling and grammar…</p>` : st.note ? `<p class="wc-note">${esc(st.note)}</p>` : ""}
+      ${issues.length ? `<ul class="wc-list">${shown.map((x) => `<li class="wc-card wc-${x.kind}" data-card="${esc(x.id)}">
+          <span class="wc-kind">${esc(x.title)}</span>
+          <p class="wc-ctx">${ctx(x)}</p>
+          <p class="wc-msg">${esc(x.message)}</p>
+          <div class="wc-acts">${(x.replacements || []).slice(0, 3).map((rpl, k) => `<button type="button" class="btn sm wc-fix" data-fix="${i}" data-id="${esc(x.id)}" data-k="${k}">${rpl === "" ? "Cut it" : esc(rpl)}</button>`).join("")}
+            <button type="button" class="btn ghost sm" data-ignore="${i}" data-id="${esc(x.id)}">Ignore</button></div>
+        </li>`).join("")}</ul>${issues.length > shown.length ? `<p class="muted small">…and ${issues.length - shown.length} more. Fix these first.</p>` : ""}`
+      : st.busy ? "" : `<p class="wc-ok">✓ No issues found. Nice.</p>`}`;
+  }
+
+  function applyFix(i, id, k) {
+    const st = S.cur?.wc[i]; const ta = root.querySelector(`.wc-ta[data-i="${i}"]`);
+    const x = st?.issues?.find((y) => y.id === id); if (!x || !ta) return;
+    const text = ta.value;
+    if (text.substr(x.offset, x.length) !== x._text) { check(i); return; }
+    let rpl = x.replacements[k] ?? "";
+    let before = text.slice(0, x.offset), after = text.slice(x.offset + x.length);
+    if (rpl === "") { // cutting: tidy the spaces and capitalise a new sentence start
+      if (/\s$/.test(before) && /^\s/.test(after)) after = after.replace(/^\s+/, "");
+      if (/(^|[.!?]\s+)$/.test(before)) after = after.replace(/^[a-z]/, (ch) => ch.toUpperCase());
+    }
+    ta.value = before + rpl + after;
+    ta.focus(); ta.setSelectionRange(before.length + rpl.length, before.length + rpl.length);
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
   // What the draft would look like with everything typed so far.
@@ -394,6 +498,9 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
       if (S.cur.cover === rm.dataset.rm) S.cur.cover = S.cur.photos[0]?.id ?? null;
       keepScroll(drawEditor); return;
     }
+    const fx = t.closest("[data-fix]"); if (fx) { applyFix(+fx.dataset.fix, fx.dataset.id, +fx.dataset.k); return; }
+    const ig = t.closest("[data-ignore]");
+    if (ig && S.cur) { const i = +ig.dataset.ignore, st = S.cur.wc[i]; const x = st?.issues?.find((y) => y.id === ig.dataset.id); if (x) { st.ignored.add(keyFor(x)); check(i); } return; }
     if (t.closest("#bm-preview")) { preview(); return; }
     if (t.closest("#bm-save")) { save(false); return; }
     if (t.closest("#bm-publish")) { save(true); return; }
@@ -406,11 +513,19 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
       c.saved[keyOf(p)] = t.value; lsSet(`tbd-bm:${c.file}`, c.saved);
       const n = root.querySelector(`[data-count="${p.i}"]`); if (n) n.textContent = `${words(t.value)} words`;
       t.closest(".bm-slot")?.classList.toggle("filled", !!t.value.trim());
+      if (t.classList.contains("wc-ta")) { autosize(t); check(p.i); }
       progress();
     }
     if (t.id === "bm-vline") { c.saved.__vline = t.value; lsSet(`tbd-bm:${c.file}`, c.saved); }
     if (t.dataset.alt) { const ph = c.photos.find((p) => p.id === t.dataset.alt); if (ph) ph.alt = t.value; }
   });
+  root.addEventListener("scroll", (e) => { const ta = e.target; if (ta.classList?.contains("wc-ta")) { const b = root.querySelector(`[data-back="${ta.dataset.i}"]`); if (b) b.scrollTop = ta.scrollTop; } }, true);
+  root.addEventListener("mouseover", (e) => {
+    const card = e.target.closest?.("[data-card]");
+    root.querySelectorAll("mark.on").forEach((m) => m.classList.remove("on"));
+    if (card) root.querySelector(`mark[data-id="${CSS.escape(card.dataset.card)}"]`)?.classList.add("on");
+  });
+  window.addEventListener("resize", () => root.querySelectorAll(".wc-ta").forEach((ta) => { syncBack(ta); autosize(ta); }));
   root.addEventListener("change", (e) => {
     const t = e.target, c = S.cur; if (!c) return;
     if (t.id === "bm-file" && t.files.length) addFiles(t.files);
@@ -450,6 +565,41 @@ export const BLOGMAKER_CSS = `
 .bm-box-head h3{margin:0;font-size:1.05rem}
 .bm-verdict .v-buy[aria-checked=true]{color:var(--good)}.bm-verdict .v-wait[aria-checked=true]{color:var(--beacon)}.bm-verdict .v-skip[aria-checked=true]{color:var(--bad)}
 .bm-slot{padding:14px;border:1px solid var(--line);border-radius:14px;margin-bottom:12px}
+.bm-slot.has-wc{display:grid;gap:14px}
+@media (min-width:1180px){.bm-slot.has-wc{grid-template-columns:minmax(0,1fr) 300px;align-items:start}}
+.bm-slot-main{min-width:0}
+.wc-ed{display:grid;position:relative}
+.wc-ed>*{grid-area:1/1;min-width:0}
+.wc-back{white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;overflow:hidden;color:transparent;border-style:solid;border-color:transparent;pointer-events:none;margin:0}
+.wc-ta.wc-live{background:transparent!important;position:relative;z-index:1;overflow:hidden}
+.wc-back mark{color:transparent;background:transparent;border-radius:2px;text-decoration-line:underline;text-decoration-style:wavy;text-decoration-thickness:1.5px;text-underline-offset:4px;text-decoration-skip-ink:none}
+.wc-back mark.wc-correctness{text-decoration-color:#e5484d}
+.wc-back mark.wc-clarity{text-decoration-color:#3b82f6}
+.wc-back mark.on{background:color-mix(in srgb,#3b82f6 18%,transparent)}
+.wc-back mark.wc-correctness.on{background:color-mix(in srgb,#e5484d 18%,transparent)}
+.wc-panel{border:1px solid var(--line);border-radius:14px;padding:12px;font-size:.86rem;background:color-mix(in srgb,var(--panel-2) 60%,transparent)}
+@media (min-width:1180px){.wc-panel{position:sticky;top:12px;max-height:70vh;overflow:auto}}
+.wc-empty{display:grid;gap:4px;color:var(--mute)}.wc-empty b{color:var(--ink)}
+.wc-top{display:flex;gap:12px;align-items:center}
+.wc-score{--c:#2fbf71;flex:none;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--p)*1%),color-mix(in srgb,var(--c) 15%,transparent) 0)}
+.wc-score b{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--bg);font-size:1.05rem}
+.wc-score.wc-ok{--c:#f5a524}.wc-score.wc-low{--c:#e5484d}
+.wc-sum{display:grid;gap:2px;font-size:.8rem}.wc-sum b{font-size:.92rem}
+.wc-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 4px 0 0;vertical-align:0}
+.wc-dot.wc-correctness{background:#e5484d}.wc-dot.wc-clarity{background:#3b82f6}
+.wc-note{margin:10px 0 0;font-size:.8rem}
+.wc-ok{margin:12px 0 2px;font-weight:700;color:var(--good)}
+.wc-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.wc-card{border:1px solid var(--line);border-left:3px solid #3b82f6;border-radius:10px;padding:9px 10px;background:var(--bg)}
+.wc-card.wc-correctness{border-left-color:#e5484d}
+.wc-kind{font-size:.72rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:#3b82f6}
+.wc-card.wc-correctness .wc-kind{color:#e5484d}
+.wc-ctx{margin:4px 0;line-height:1.45}
+.wc-ctx s{text-decoration-color:#e5484d;text-decoration-thickness:2px;color:var(--ink)}
+.wc-ctx ins{text-decoration:none;font-weight:700;color:var(--good);margin-left:4px}
+.wc-msg{margin:0 0 6px;color:var(--mute);font-size:.8rem;line-height:1.4}
+.wc-acts{display:flex;flex-wrap:wrap;gap:6px}
+.wc-fix{background:color-mix(in srgb,var(--good) 14%,transparent);border:1px solid color-mix(in srgb,var(--good) 40%,var(--line));color:inherit;font-weight:700}
 .bm-slot.filled{border-color:color-mix(in srgb,var(--good) 45%,var(--line))}
 .bm-q{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}
 .bm-q label{font-weight:750;font-size:1rem}
