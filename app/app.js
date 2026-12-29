@@ -120,7 +120,7 @@ function linePath(vals, w, h, pad = 3) {
 }
 function spark(vals, cls) {
   const { d, area } = linePath(vals, 300, 46);
-  return `<svg class="spark ${cls}" viewBox="0 0 300 46" preserveAspectRatio="none" aria-hidden="true"><path class="a" d="${area}"/><path class="l" d="${d}" style="--len:900"/></svg>`;
+  return `<svg class="spark ${cls}" viewBox="0 0 300 46" preserveAspectRatio="none" aria-hidden="true"><path class="a" d="${area}"/><path class="l" d="${d}" pathLength="1" style="--len:1"/></svg>`;
 }
 function bigChart(series, cls) {
   const W = 340, H = 120, vals = series.map((s) => s.visits);
@@ -129,7 +129,7 @@ function bigChart(series, cls) {
   return `<svg class="chart ${cls}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Visits per day, highest ${max}">
     <line class="g" x1="0" x2="${W}" y1="${H - 16}" y2="${H - 16}"/>
     <path class="a" d="${area.replace(`L${pts.at(-1)[0].toFixed(1)},${H - 16}`, `L${pts.at(-1)[0].toFixed(1)},${H - 16}`)}" style="fill:var(--c)"/>
-    <path class="l" d="${d}" style="--len:1400"/>${lbl}
+    <path class="l" d="${d}" pathLength="1" style="--len:1"/>${lbl}
     <g class="tip"><line x1="0" x2="0" y1="0" y2="${H - 16}" stroke="var(--line2)"/><circle r="4" fill="var(--c)" cx="0" cy="0"/><text y="-6" text-anchor="middle" style="fill:var(--hi);font-size:11px;font-weight:800"></text></g>
   </svg>`;
 }
@@ -224,8 +224,8 @@ function seg(id, opts, on) {
   return `<div class="seg" id="${id}" role="tablist">${opts.map(([k, l]) => `<button role="tab" data-k="${k}" class="${k === on ? "on" : ""}" aria-selected="${k === on}">${l}</button>`).join("")}<span class="knob"></span></div>`;
 }
 function placeKnob(el) {
-  const on = el.querySelector("button.on"), knob = el.querySelector(".knob"); if (!on) return;
-  knob.style.width = `${on.offsetWidth}px`; knob.style.transform = `translateX(${on.offsetLeft - 4}px)`;
+  const bs = [...el.querySelectorAll("button")], i = bs.findIndex((b) => b.classList.contains("on")), knob = el.querySelector(".knob"); if (i < 0) return;
+  knob.style.width = `calc((100% - 8px) / ${bs.length})`; knob.style.transform = `translateX(${i * 100}%)`;
 }
 function bindSeg(el, fn) {
   requestAnimationFrame(() => placeKnob(el));
