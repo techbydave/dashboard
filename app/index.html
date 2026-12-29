@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>HQ</title>
+  <meta name="description" content="Mail, calendar and website visits for TechByDave and Brass Awning.">
+  <meta name="theme-color" content="#060b19">
+  <meta name="robots" content="noindex">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="HQ">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preload" href="../assets/fonts/plus-jakarta-sans.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="app.css?v=1">
+  <script src="../config.js"></script>
+</head>
+<body>
+  <div id="boot" class="boot" aria-hidden="true"><img src="apple-touch-icon.png" alt=""></div>
+
+  <section id="login" class="login" hidden>
+    <img class="login-mark" src="apple-touch-icon.png" alt="">
+    <h1>HQ</h1>
+    <p>Mail, calendar and website visits for TechByDave and Brass Awning.</p>
+    <form id="login-form" autocomplete="on">
+      <label>Email<input id="login-email" type="email" autocomplete="username" required inputmode="email"></label>
+      <label>Password<input id="login-pw" type="password" autocomplete="current-password" required></label>
+      <button class="btn primary" type="submit">Sign in</button>
+      <p class="login-err" id="login-err" role="alert"></p>
+    </form>
+    <p class="fine">Same account as your dashboard.</p>
+  </section>
+
+  <main id="app" hidden>
+    <div class="views">
+      <section class="view" id="v-today" data-title="Today"></section>
+      <section class="view" id="v-mail" data-title="Mail"></section>
+      <section class="view" id="v-cal" data-title="Calendar"></section>
+      <section class="view" id="v-sites" data-title="Sites"></section>
+    </div>
+
+    <nav class="tabs" id="tabs" aria-label="Sections">
+      <span class="tab-pill" id="tab-pill" aria-hidden="true"></span>
+      <button data-v="today" aria-label="Today"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></svg><span>Today</span></button>
+      <button data-v="mail" aria-label="Mail"><svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m4.5 7.5 7.5 5.5 7.5-5.5"/></svg><span>Mail</span><i class="badge" id="mail-badge" hidden></i></button>
+      <button data-v="cal" aria-label="Calendar"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Calendar</span></button>
+      <button data-v="sites" aria-label="Sites"><svg viewBox="0 0 24 24"><path d="M4 19V11M10 19V5M16 19v-6M22 19H2"/></svg><span>Sites</span></button>
+    </nav>
+  </main>
+
+  <div class="sheet-wrap" id="sheet" hidden>
+    <div class="scrim" data-close></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <div class="grab" aria-hidden="true"></div>
+      <div class="sheet-body" id="sheet-body"></div>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="app.js?v=1"></script>
+</body>
+</html>
