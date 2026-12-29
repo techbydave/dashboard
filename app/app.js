@@ -167,7 +167,9 @@ function sumRange(series, days, offset = 0) {
 }
 function delta(cur, prev) {
   if (!prev) return cur ? '<span class="delta up">New</span>' : "";
+  if (prev < 10) return cur === prev ? "" : `<span class="delta ${cur > prev ? "up" : "down"}">${cur > prev ? "Up" : "Down"} from ${prev}</span>`;
   const p = Math.round(((cur - prev) / prev) * 100);
+  if (p > 999) return '<span class="delta up">10x+</span>';
   return `<span class="delta ${p >= 0 ? "up" : "down"}">${p >= 0 ? "+" : ""}${p}%</span>`;
 }
 
@@ -571,7 +573,7 @@ function demoHub(area, p) {
   ev.push({ id: "li1", kind: "post", day: addDays(t, 1), at: `${addDays(t, 1)}T13:10:00Z`, brand: "tbd", status: "scheduled", title: "I built my family's restaurant a spreadsheet…", text: "I built my family's restaurant a spreadsheet to run the menu.\n\nThen I turned it into a website.", platforms: [{ platform: "linkedin", user: "davis-theodore" }] });
   ev.push({ id: "id1", kind: "idea", day: t, at: `${t}T12:00:00`, brand: "tbd", status: "planned", title: "Review: DJI Mic Mini 2", platforms: [{ platform: "youtube" }] });
   ev.sort((a, b) => a.at.localeCompare(b.at));
-  const threads = { ib1: [{ id: "th-aaaaaaaa1", from: "SmallRig Partnerships <partners@example.com>", subject: "Review unit: DJI Mic Mini 2", received_at: new Date(Date.now() - 3e6).toISOString(), read: false, email_count: 2 }, { id: "th-aaaaaaaa2", from: "Newsletter <hello@example.com>", subject: "Your weekly kit is ready", received_at: new Date(Date.now() - 9e7).toISOString(), read: true, email_count: 1 }],
+  const threads = { ib1: [{ id: "th-aaaaaaaa1", from: "SmallRig Partnerships <partners@example.com>", subject: "Review unit: DJI Mic Mini 2", received_at: new Date(Date.now() - 3e6).toISOString(), read: false, email_count: 2 }, { id: "th-aaaaaaaa2", from: "Newsletter <hello@example.com>", subject: "Chief Marketing Officer reacted to this post: We're looking for a digital marketing partner for 2027 📱💻 and more words here", received_at: new Date(Date.now() - 9e7).toISOString(), read: true, email_count: 1 }],
     ib2: [{ id: "th-bbbbbbbb1", from: "Maria Lopez <maria@example.com>", subject: "Website for my salon?", received_at: new Date(Date.now() - 6e5).toISOString(), read: false, email_count: 1, has_attachment: true }, { id: "th-bbbbbbbb2", from: "Kwame <kwame@example.com>", subject: "Re: Menu changes for the weekend", received_at: new Date(Date.now() - 2e8).toISOString(), read: true, email_count: 4 }] };
   const wait = (v) => new Promise((r) => setTimeout(() => r(structuredClone(v)), 350));
   if (area === "home") return wait({ inboxes: ib, mailErrors: {}, visits: vis, calendar: { from: addDays(t, -7), to: addDays(t, 45), events: ev } });

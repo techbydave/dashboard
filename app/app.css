@@ -217,3 +217,18 @@ input:focus,textarea:focus,select:focus{border-color:var(--txt);box-shadow:0 0 0
 .ev .t{overflow:hidden}
 a.btn{text-decoration:none}
 .row .dot{left:2px;top:32px}
+/* v3: keep everything inside the screen width */
+.view{overflow-x:hidden;touch-action:pan-y}
+.views,#app{overflow:hidden}
+.row .m{display:block;overflow:hidden}
+.row .top{display:flex;min-width:0}
+.row .who{min-width:0;flex:1}
+.row .subj{display:block}
+.row .brand{display:flex;min-width:0;overflow:hidden;white-space:nowrap}
+.ev .t span{display:flex;min-width:0;white-space:nowrap;overflow:hidden}
+button.card{display:block;width:100%;text-align:left}
+.grid2>.card{min-width:0;overflow:hidden}
+.brand{min-width:0}
+/* toast sits above the tab bar, fully hidden when idle */
+.toast{top:auto;bottom:calc(var(--sb) + 90px);transform:translate(-50%,24px);opacity:0;pointer-events:none;transition:transform .45s var(--spring),opacity .25s ease}
+.toast.on{transform:translate(-50%,0);opacity:1}
