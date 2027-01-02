@@ -211,6 +211,20 @@ grant select, insert, update, delete on public.learn_ticks to authenticated;
 grant all on public.learn_ticks to service_role;
 
 -- ---------------------------------------------------------------------------
+-- Growth routine: which recurring checks are done, per week / month / quarter (admins only).
+create table if not exists public.routine_ticks (
+  item    text not null check (char_length(item) <= 60),
+  period  text not null check (char_length(period) <= 20),
+  done_at timestamptz not null default now(),
+  primary key (item, period)
+);
+alter table public.routine_ticks enable row level security;
+drop policy if exists "admin routine" on public.routine_ticks;
+create policy "admin routine" on public.routine_ticks for all using (public.is_admin()) with check (public.is_admin());
+grant select, insert, update, delete on public.routine_ticks to authenticated;
+grant all on public.routine_ticks to service_role;
+
+-- ---------------------------------------------------------------------------
 -- Saved Dave AI conversations (admins only).
 create table if not exists public.ai_chats (
   id          uuid primary key default gen_random_uuid(),

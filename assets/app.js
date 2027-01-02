@@ -12,6 +12,7 @@ import { createDraftEditor } from "./needsyou.js";
 import { createNotes } from "./notes.js";
 import { createMail, fetchUnread } from "./mail.js?v=20261217";
 import { createLearn } from "./learn.js";
+import { createRoutine, routineLeft, ROUTINE_CSS } from "./routine.js?v=1";
 import { sessionAt, session } from "./learn-plan.js";
 import { logoTile } from "./logos.js";
 import { localChatDb, createChat } from "./chat.js";
@@ -106,6 +107,8 @@ class DemoStore {
   async ticks() { return lsGet("tbd-demo-ticks", []); }
   async learnTicks() { return lsGet("tbd-demo-learn", []); }
   async setLearnTick(day, on) { const all = new Set(lsGet("tbd-demo-learn", [])); if (on) all.add(day); else all.delete(day); lsSet("tbd-demo-learn", [...all]); }
+  async routineTicks() { return lsGet("tbd-demo-routine", []); }
+  async setRoutineTick(item, period, on) { const all = lsGet("tbd-demo-routine", []).filter((t) => !(t.item === item && t.period === period)); if (on) all.push({ item, period }); lsSet("tbd-demo-routine", all); }
   async notes() { return lsGet("tbd-demo-notes", null) ?? [{ id: "n1", title: "Welcome to Notes", pinned: true, updated_at: new Date().toISOString(), body: "# Your notebook\n- Plans, scripts, DMs, ideas\n- **Bold** and lists work\n\n```\nCode blocks get a Copy button, handy for DMs.\n```" }]; }
   async saveNote(n) { const all = (await this.notes()).filter((x) => x.id !== n.id); all.push(n); lsSet("tbd-demo-notes", all); return n; }
   async deleteNote(id) { lsSet("tbd-demo-notes", (await this.notes()).filter((x) => x.id !== id)); }
@@ -180,6 +183,15 @@ class LiveStore {
   }
   async setLearnTick(day, on) {
     const { error } = on ? await this.db.from("learn_ticks").upsert({ day }) : await this.db.from("learn_ticks").delete().eq("day", day);
+    if (error) throw error;
+  }
+  async routineTicks() {
+    const { data, error } = await this.db.from("routine_ticks").select("item, period");
+    if (error) { if (missingTable(error)) throw new Error("The growth routine needs a quick database update (see the README)."); throw error; }
+    return data;
+  }
+  async setRoutineTick(item, period, on) {
+    const { error } = on ? await this.db.from("routine_ticks").upsert({ item, period }) : await this.db.from("routine_ticks").delete().eq("item", item).eq("period", period);
     if (error) throw error;
   }
   async notes() {
@@ -797,7 +809,12 @@ function renderNeedsYou(today) {
   const learn = lesson && !(state.learnDone || []).includes(today)
     ? [`<a class="ny-item" href="#learn"><span class="ny-ic learn" aria-hidden="true">{ }</span><span class="ny-text"><b>Learn: ${esc(lesson.phase.name)} · ${esc(lesson.title)}</b><span>${esc(lesson.task)}</span></span></a>`] : [];
   const leadsDue = state.leads.map((l) => ({ l, a: leadAlert(l, today) })).filter((x) => x.a && x.a.level !== "quiet");
+  // This week's growth routine, until every weekly check is ticked.
+  const rl = state.routineTicks ? routineLeft(state.routineTicks, today) : null;
+  const routine = rl && rl.weekLeft
+    ? [`<a class="ny-item" href="#routine"><span class="ny-ic learn" aria-hidden="true">↗</span><span class="ny-text"><b>Growth routine: ${rl.weekLeft} check${rl.weekLeft === 1 ? "" : "s"} left this week</b><span>Search Console, Bing, posts, Reddit and reporters</span></span></a>`] : [];
   const items = [
+    ...routine,
     ...learn,
     ...leadsDue.map(({ l, a }) => `<button class="ny-item ${a.level === "late" ? "late" : "soon"}" data-lead="${esc(l.id)}"><span class="ny-ic lead" aria-hidden="true">W</span>
       <span class="ny-text"><b>${esc(l.name)}</b><span>Brass Awning: ${esc(a.text.toLowerCase())}</span></span></button>`),
@@ -1158,11 +1175,12 @@ const SUBS = {
   webcreator: "Your web design business: leads, clients and what's next.",
   notes: "Plans, scripts and DMs. Saves as you type.",
   learn: "Your 8-month plan, one small lesson at a time.",
+  routine: "The checks that keep TechByDave found on Google, Bing and AI search, and trusted by readers.",
   ask: "Ask anything about your numbers, ideas and drafts.",
   mail: "Every inbox in one place. Read, reply and send.",
   post: "Write once, then post to every account at once or schedule it.",
 };
-const TITLES = { overview: null, search: "Google Search", calendar: "Content calendar", ideas: "Ideas board", deals: "Brand deals", webcreator: "Brass Awning", notes: "Notes", learn: "Learn to code", ask: "Dave AI", post: "Post to socials", carousel: "Carousel maker", blog: "Blog maker", scripts: "Scripts", mail: "Mail" };
+const TITLES = { overview: null, search: "Google Search", calendar: "Content calendar", ideas: "Ideas board", deals: "Brand deals", webcreator: "Brass Awning", notes: "Notes", learn: "Learn to code", routine: "Growth routine", ask: "Dave AI", post: "Post to socials", carousel: "Carousel maker", blog: "Blog maker", scripts: "Scripts", mail: "Mail" };
 function route() {
   const v = (location.hash || "#overview").slice(1);
   state.view = TITLES.hasOwnProperty(v) ? v : "overview";
@@ -1194,7 +1212,7 @@ document.querySelectorAll(".nav a, .side-foot > .btn").forEach((a) => { a.title 
 document.querySelectorAll(".side-search").forEach((b) => { b.title = "Search (Ctrl K)"; });
 // Pages cross-fade when you switch (skipped if you prefer less motion)
 // Pages slide in from the side you're heading to: down the menu slides from the right, up from the left.
-const NAV_ORDER = ["overview", "ask", "mail", "calendar", "ideas", "scripts", "blog", "post", "carousel", "notes", "search", "deals", "webcreator", "learn"];
+const NAV_ORDER = ["overview", "ask", "mail", "calendar", "ideas", "scripts", "blog", "post", "carousel", "notes", "search", "routine", "deals", "webcreator", "learn"];
 window.addEventListener("hashchange", () => {
   const prev = state.view;
   route();
@@ -1213,6 +1231,7 @@ function renderAll() {
   if (state.view === "webcreator") renderWebCreator();
   if (state.view === "notes") renderNotes();
   if (state.view === "learn") renderLearn();
+  if (state.view === "routine") renderRoutine();
   if (state.view === "ask") renderAsk();
   if (state.view === "post") renderPost();
   if (state.view === "carousel") renderCarousel();
@@ -1232,6 +1251,17 @@ async function renderLearn() {
   }
   try { await learnUi.load(todayIn(TZ)); }
   catch (err) { $("#learn-root").innerHTML = `<div class="panel"><p class="muted">${esc(err.message)}</p></div>`; learnUi = null; }
+}
+
+let routineUi = null, routineDemo = null;
+async function renderRoutine() {
+  if (!document.getElementById("rt-css")) { const st = document.createElement("style"); st.id = "rt-css"; st.textContent = ROUTINE_CSS; document.head.appendChild(st); }
+  if (!routineUi || routineDemo !== store.demo) {
+    routineDemo = store.demo;
+    routineUi = createRoutine({ root: $("#routine-root"), store, toast, onChange: (t) => { state.routineTicks = t; } });
+  }
+  try { await routineUi.load(todayIn(TZ)); }
+  catch (err) { $("#routine-root").innerHTML = `<div class="panel"><p class="muted">${esc(err.message)}</p></div>`; routineUi = null; }
 }
 
 let scriptsUi = null, scriptsDemo = null;
@@ -1468,10 +1498,12 @@ async function enter() {
   if (!(await store.isAdmin())) { await store.signOut(); return showLogin("This account doesn't have access to the dashboard."); }
   $("#boot").hidden = false; $("#boot").textContent = "Loading your numbers…";
   const from = addDays(todayIn(TZ), -200);
-  const [rows, ideas, searchTop, deals, goals, ticks, learnDone, leads] = await Promise.all([store.metrics(from), store.ideas(), store.searchTop(),
-    store.deals(), store.goals(), store.ticks(weekStart(todayIn(TZ))), store.learnTicks().catch(() => []), store.leads().catch((e) => { console.warn("leads:", e.message); return []; })]);
+  const [rows, ideas, searchTop, deals, goals, ticks, learnDone, leads, routineTicks] = await Promise.all([store.metrics(from), store.ideas(), store.searchTop(),
+    store.deals(), store.goals(), store.ticks(weekStart(todayIn(TZ))), store.learnTicks().catch(() => []), store.leads().catch((e) => { console.warn("leads:", e.message); return []; }),
+    store.routineTicks().catch(() => null)]);
   state.leads = leads;
   state.learnDone = learnDone;
+  state.routineTicks = routineTicks;
   state.rows = rows; state.ideas = ideas; state.searchTop = searchTop; state.deals = deals; state.goals = goals; state.ticks = ticks;
   $("#who-email").textContent = state.user.email || "";
   $("#demo-note").hidden = !store.demo;
