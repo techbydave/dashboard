@@ -271,10 +271,69 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
     </section>`;
   }
 
+
+  // ---- Share to Flipboard: posts you published or scheduled from here, with a button to add each to the magazine ----
+  const LIVE_KEY = "tbd-bm:live";
+  const slugOf = (t) => String(t || "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  const liveList = () => (lsGet(LIVE_KEY) || []).filter((x) => x && x.url);
+  function rememberLive(md, at) {
+    const fm = frontmatter(md); const slug = fm.slug || slugOf(fm.title);
+    if (!slug) return;
+    const url = `https://techbydave.com/posts/${slug}.html`;
+    const list = liveList().filter((x) => x.url !== url);
+    list.unshift({ title: fm.title || slug, url, at, flipped: false });
+    lsSet(LIVE_KEY, list.slice(0, 8));
+  }
+  function forgetLive(md) {
+    const fm = frontmatter(md); const url = `https://techbydave.com/posts/${fm.slug || slugOf(fm.title)}.html`;
+    lsSet(LIVE_KEY, liveList().filter((x) => x.url !== url));
+  }
+  // Posts that went live any other way (the 9am run, a schedule, another device) come in from the site's feed.
+  let feedLoaded = false;
+  async function loadFeed() {
+    if (feedLoaded || demo) return; feedLoaded = true;
+    try {
+      const r = await fetch("https://techbydave.com/feed.xml", { cache: "no-store" }); if (!r.ok) return;
+      const doc = new DOMParser().parseFromString(await r.text(), "application/xml");
+      const cutoff = Date.now() - 30 * 864e5;
+      const known = new Set(liveList().map((x) => x.url));
+      const gone = new Set(lsGet(LIVE_KEY + ":hidden") || []);
+      const add = [...doc.querySelectorAll("item")].map((it) => ({
+        title: it.querySelector("title")?.textContent || "", url: it.querySelector("link")?.textContent || "",
+        at: Date.parse(it.querySelector("pubDate")?.textContent || "") || 0, flipped: false,
+      })).filter((x) => x.url && x.at > cutoff && !known.has(x.url) && !gone.has(x.url));
+      if (!add.length) return;
+      lsSet(LIVE_KEY, [...liveList(), ...add].sort((a, b) => b.at - a.at).slice(0, 8));
+      if (!S.cur) drawEditor();
+    } catch { /* offline: the list still shows posts published from here */ }
+  }
+  const flipUrl = (x) => `https://share.flipboard.com/bookmarklet/popout?v=2&title=${encodeURIComponent(x.title)}&url=${encodeURIComponent(x.url)}`;
+  function liveHtml() {
+    loadFeed();
+    const list = liveList(); if (!list.length) return "";
+    const now = Date.now();
+    const row = (x) => {
+      const live = now >= x.at;
+      const mins = Math.max(1, Math.ceil((x.at - now) / 60000));
+      const when = live ? (x.flipped ? "On Flipboard" : "Live") : mins <= 90 ? `Live in about ${mins} min` : `Goes live ${fmtWhen(new Date(x.at))}`;
+      return `<li class="bm-flip-row${x.flipped ? " done" : ""}">
+        <div><b>${esc(x.title)}</b><span class="muted small">${esc(when)}</span></div>
+        <div class="bm-flip-btns">
+          <a class="btn ghost sm" href="${esc(x.url)}" target="_blank" rel="noopener">View</a>
+          ${live ? `<button type="button" class="btn sm bm-flip" data-flip="${esc(x.url)}">${x.flipped ? "Add again" : "Add to Flipboard"}</button>`
+                 : `<button type="button" class="btn sm" disabled title="Flipboard needs the post to be live first.">Add to Flipboard</button>`}
+          <button type="button" class="bm-flip-x" data-unflip="${esc(x.url)}" aria-label="Remove from this list" title="Remove from this list">×</button>
+        </div></li>`;
+    };
+    return `<section class="bm-flipbox"><h3>Share to Flipboard</h3>
+      <p class="muted small">New posts don't reach Flipboard on their own. Once a post is live, click Add to Flipboard, pick the TechByDave magazine and click Flip.</p>
+      <ul>${list.map(row).join("")}</ul></section>`;
+  }
+  
   function drawEditor() {
     const box = $("#bm-editor"); if (!box) return;
     const c = S.cur;
-    if (!c) { box.innerHTML = `<div class="bm-empty"><h3>Pick a draft</h3><p class="muted">Each draft from the daily writer opens here with its topic, its questions and a place for your photos.</p></div>`; return; }
+    if (!c) { box.innerHTML = `${liveHtml()}<div class="bm-empty"><h3>Pick a draft</h3><p class="muted">Each draft from the daily writer opens here with its topic, its questions and a place for your photos.</p></div>`; return; }
     if (c.loading) { box.innerHTML = `<p class="muted">Loading the draft…</p>`; return; }
     if (c.error) { box.innerHTML = `<p class="form-msg">${esc(c.error)}</p>`; return; }
     const fm = frontmatter(c.md);
@@ -491,13 +550,15 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
       if (andPublish) {
         btn.textContent = "Publishing…";
         if (!demo) await api("publish");
-        toast("Publishing now. It'll be on techbydave.com in about 2 minutes.");
+        rememberLive(md, Date.now() + 3 * 60000);
+        toast("Publishing now. It'll be on techbydave.com in about 2 minutes. Add it to Flipboard from the list once it's live.");
         S.list = S.list.filter((d) => d.file !== c.file); S.cur = null;
       } else if (how === "schedule") {
         toast(`Scheduled for ${fmtWhen(parseWhen(c.schedule))}.`);
+        rememberLive(md, parseWhen(c.schedule).getTime() + 20 * 60000);
         c.meta.schedule = c.schedule; $("#bm-sched")?.close();
       } else if (how === "unschedule") {
-        toast("Unscheduled. It's back to ready to publish."); c.meta.schedule = "";
+        toast("Unscheduled. It's back to ready to publish."); c.meta.schedule = ""; forgetLive(md);
       } else toast(c.list.length ? `Saved to GitHub. ${c.list.length} left.` : "Saved. It's ready to publish.");
       drawList(); drawEditor();
     } catch (err) {
@@ -625,12 +686,25 @@ export function createBlogMaker({ root, toast, demo = false, endpoint, getToken 
     <div class="panel bm-main" id="bm-editor"></div></div><dialog class="sheet bm-confirm" id="bm-confirm"></dialog>`;
   drawEditor();
 
+  setInterval(() => { if (!S.cur && root.querySelector(".bm-flipbox")) drawEditor(); }, 30000);
   root.addEventListener("click", (e) => {
     const t = e.target;
     const f = t.closest("[data-f]"); if (f) { S.filter = f.dataset.f; drawList(); return; }
     const tr = t.closest("[data-trash]"); if (tr) { askDiscard(tr.dataset.trash); return; }
     const yes = t.closest("#bm-discard-yes"); if (yes) { discard(yes.dataset.file); return; }
     const it = t.closest(".bm-item"); if (it) { open(it.dataset.file); return; }
+    const fl = t.closest("[data-flip]");
+    if (fl) {
+      const x = liveList().find((y) => y.url === fl.dataset.flip); if (!x) return;
+      window.open(flipUrl(x), "flipboard", "width=600,height=680,noopener");
+      lsSet(LIVE_KEY, liveList().map((y) => y.url === x.url ? { ...y, flipped: true } : y)); drawEditor(); return;
+    }
+    const uf = t.closest("[data-unflip]");
+    if (uf) {
+      lsSet(LIVE_KEY, liveList().filter((y) => y.url !== uf.dataset.unflip));
+      lsSet(LIVE_KEY + ":hidden", [...new Set([...(lsGet(LIVE_KEY + ":hidden") || []), uf.dataset.unflip])].slice(-50));
+      drawEditor(); return;
+    }
     if (t.closest("#bm-refresh")) { loadList(); return; }
     const v = t.closest("[data-v]"); if (v && S.cur) { S.cur.verdict = v.dataset.v; root.querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-checked", String(b === v))); progress(); return; }
     const rm = t.closest("[data-rm]");
@@ -714,6 +788,14 @@ export const BLOGMAKER_CSS = `
 .bm-left.done{color:var(--good)}
 .bm-left.sched{color:var(--ink);display:inline-flex;gap:5px;align-items:center}
 .bm-left.sched svg,#bm-schedule svg,#bm-sched-yes svg,.bm-sched-on>svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;vertical-align:-3px;flex:none}
+.bm-flipbox{margin-bottom:16px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--panel-2,rgba(127,127,127,.06))}
+.bm-flipbox h3{margin:0 0 4px}
+.bm-flipbox ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.bm-flip-row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}
+.bm-flip-row>div:first-child{display:grid;gap:2px;min-width:0;flex:1 1 220px}
+.bm-flip-row.done b{opacity:.7}
+.bm-flip-btns{display:flex;gap:6px;align-items:center}
+.bm-flip-x{background:none;border:0;color:var(--mute,inherit);font-size:1.2rem;line-height:1;cursor:pointer;padding:4px 6px}
 .bm-sched-on{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2,rgba(127,127,127,.06))}
 .bm-sched-on>div{display:flex;flex-direction:column} .bm-sched-on .spacer{flex:1}
 .bm-sched-dlg{max-width:480px;width:calc(100% - 24px)}
